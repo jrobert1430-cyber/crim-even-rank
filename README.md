@@ -68,7 +68,7 @@ ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0 lean -DwarningAsError=true CrimEvenRank.
 python3 verify.py
 ```
 
-Additional exploratory C verification tools (`verify_full_proof_blueprint.c`, `pstar_search.c`, `verify_one_line_pstar.c`) confirm `0` mismatches across all `184,756` partitions in the $10 \times 10$ bounding box and all `1,048,575` valid binary boundary words of length $L \le 21$.
+Additional exploratory C verification tools (`verify_full_proof_blueprint.c`, `pstar_search.c`, `verify_one_line_pstar.c`) confirm `0` mismatches across all `184,756` partitions in the $10 \times 10$ bounding box and all `1,048,575` non-empty valid binary boundary words of length $2 \le L \le 21$.
 
 ## License
 

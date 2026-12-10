@@ -194,24 +194,16 @@ def gen_box_partitions(max_r: int, max_c: int) -> list[tuple[int, ...]]:
 def gen_size_partitions(max_n: int) -> list[tuple[int, ...]]:
     out: list[tuple[int, ...]] = [()]
 
-    def rec(rem: int, cap: int, cur: list[int]) -> None:
-        for a in range(1, min(rem, cap) + 1):
-            cur.append(a)
+    def rec_exact(rem: int, cap: int, cur: list[int]) -> None:
+        if rem == 0:
             out.append(tuple(cur))
-            rec(rem - a, a, cur)
+            return
+        for a in range(min(rem, cap), 0, -1):
+            cur.append(a)
+            rec_exact(rem - a, a, cur)
             cur.pop()
 
     for n in range(1, max_n + 1):
-        # Generate exact-sum partitions of n
-        def rec_exact(rem: int, cap: int, cur: list[int]) -> None:
-            if rem == 0:
-                out.append(tuple(cur))
-                return
-            for a in range(min(rem, cap), 0, -1):
-                cur.append(a)
-                rec_exact(rem - a, a, cur)
-                cur.pop()
-
         rec_exact(n, n, [])
     return out
 
@@ -285,22 +277,18 @@ def check_3_word_theorems() -> None:
 
 
 def check_4_paper_families() -> None:
-    # 1. Rectangles (r rows of length c): P-pos iff r == c (or wait: check DP vs IsPStar!)
+    # 1. Rectangles (r rows of length c): cross-check exact DP vs IsPStar
     for r in range(1, 9):
         for c in range(1, 9):
             rect = (c,) * r
             assert is_p_position_dp(rect) == is_p_star(to_word(rect))
-            # Paper result: rectangle r x c is P-pos iff r == c (and r,c >= 1 -> wait: 1x1 is N-pos!
-            # Exact rectangle rule: r x c -> (r+c) even, w = 0^c 1^r:
-            # 1x1 -> 01 (N-pos); 2x2 -> 0011 (q*=2, p*=2 => P-pos? Wait: check!)
-    # 2. Staircases (k, k-1, ..., 1): w = (0,1)^k -> length 2k, q*=2k, p*=0, kVal=k -> P-pos iff k even!
+    # 2. Staircases (k, k-1, ..., 1): w = (0,1)^k -> P-position iff k is even
     for k in range(1, 9):
         stair = tuple(range(k, 0, -1))
         dp = is_p_position_dp(stair)
         assert dp == (k % 2 == 0), f"Staircase {k}: expected {k % 2 == 0}, got {dp}"
         assert dp == is_p_star(to_word(stair))
-    # 3. OAE partitions: all parts even and each multiplicity even (Wait: OAE in paper = odd parts have even mult, etc.;
-    # check 2-part and 3-part partitions up to max_part 10)
+    # 3. All 2-part and 3-part partitions with max part <= 8
     checked = 0
     for a in range(1, 9):
         for b in range(1, a + 1):
