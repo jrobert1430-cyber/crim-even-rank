@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "CRIM: Exact O(r + λ₁) Characterization of P-Positions and Proof of the Even-Rank Conjecture"
+message: "If you use this formal proof or verification artifact, please cite it as below."
+type: software
+authors:
+  - family-names: "Robert"
+    given-names: "J."
+    alias: "jrobert1430-cyber"
+date-released: "2026-12-10"
+license: MIT
+keywords:
+  - combinatorial game theory
+  - integer partitions
+  - Dyson rank
+  - CRIM
+  - lean 4
+  - formal verification

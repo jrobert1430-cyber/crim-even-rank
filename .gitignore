@@ -1,0 +1,21 @@
+# Compiled C search binaries
+analyze_5cand_proof
+analyze_case4
+analyze_case4_deep
+check_caseB1
+find_exact_pstar
+find_odd_win_rule
+inspect_unique_wins
+minimal_decision_tree
+pstar_search
+search_crim
+test_exact_pstar_v2
+test_formula
+test_universal_rule
+verify_full_proof_blueprint
+verify_one_line_pstar
+*.o
+*.olean
+*.ilean
+__pycache__/
+*.pyc
