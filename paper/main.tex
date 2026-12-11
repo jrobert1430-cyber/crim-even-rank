@@ -1,0 +1,935 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[top=0.8in,bottom=0.8in,left=0.85in,right=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=teal!65!black,urlcolor=blue!55!black]{hyperref}
+
+\hypersetup{
+  pdftitle={Exact Characterization of P-Positions in CRIM and Proof of the Even-Rank Conjecture},
+  pdfauthor={Josh Roberts}
+}
+
+\numberwithin{equation}{section}
+\emergencystretch=1.5em
+
+\newcommand{\code}[1]{{\normalfont\ttfamily\small\def\_{\textunderscore\penalty100\hskip0pt\relax}#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\IsPStar}{\mathrm{IsPStar}}
+\newcommand{\delTop}{\mathrm{delTopRow}}
+\newcommand{\delLeft}{\mathrm{delLeftCol}}
+\newcommand{\delAt}{\mathrm{delAt}}
+\newcommand{\conj}[1]{\overline{#1}}
+\newcommand{\eps}{\varepsilon}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{openproblem}[theorem]{Open Problem}
+
+\title{\Large\textbf{Exact Characterization of $\cP$-Positions in CRIM\\and Proof of the Even-Rank Conjecture}}
+
+\author{Josh Roberts\thanks{Independent Researcher. ORCID: \href{https://orcid.org/0009-0005-6232-3934}{0009-0005-6232-3934}. See the Reproducibility and AI-Assistance Disclosure section at the end of the paper.}}
+
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Ba\v{s}i\'c, Gottlieb, and Krnc (\texttt{arXiv:2606.16828}, 2026) introduced the impartial combinatorial game \emph{CRIM} (Column-Row Impartial Merge) played on integer partitions under normal play: in each turn, a player removes an arbitrary row or column from the Young diagram of the current partition and merges the remaining cells into a single valid partition. They characterized winning and losing positions for several infinite families---including rectairs, staircases, and partitions with at most three parts---and conjectured that every $\cP$-position (losing partition) has even Dyson rank $\rank(\lambda) = \lambda_1 - r$.
+
+We prove this conjecture by establishing a strictly stronger theorem: an exact closed-form characterization of all $\cP$-positions and $\cN$-positions of CRIM. Representing any nonempty partition $\lambda = (\lambda_1, \dots, \lambda_r)$ by its binary boundary word $w(\lambda) \in \{0,1\}^{r+\lambda_1}$ along the southwest-to-northeast rim of its Young diagram, CRIM moves translate bijectively into single-bit deletions (with trailing-$0$ or leading-$1$ trimming at the two endpoints, and no trimming in the interior). For every even-length valid word $w$ of length $L = r + \lambda_1 \ge 2$, we define a parity invariant $\Phi(w) \in \{0,1\}$ in terms of two alternating-parity threshold indices $p^*(w)$ and $q^*(w)$, and prove that $\lambda$ is a $\cP$-position if and only if either $\lambda = \emptyset$ or $L$ is even and $\Phi(w(\lambda)) = 0$. In particular, every $\cP$-position has even length $r + \lambda_1$ and therefore even Dyson rank $\lambda_1 - r$.
+
+As direct consequences, we recover the characterizations of rectangles, staircases, and two-part partitions from Ba\v{s}i\'c--Gottlieb--Krnc in a few lines each, and show that $\cP$-positions can be decided in $O(r + \lambda_1)$ time and $O(1)$ auxiliary space on the boundary word, or in $O(d)$ arithmetic operations (strongly polynomial in bit-length) on the compact part-multiplicity encoding with $d$ distinct part sizes. Every step of the characterization and the Even-Rank Conjecture has been formally kernel-checked in standalone, zero-Mathlib Lean~4.36.0 using only standard axioms.
+\end{abstract}
+
+\noindent\textbf{MSC 2020:} 91A46, 05A17, 68V20.\\
+\textbf{Keywords:} combinatorial game theory; impartial games; integer partitions; Young diagrams; Dyson rank; binary boundary words; Lean~4 formal verification.
+
+\section{Introduction and Main Results}
+\label{sec:intro}
+
+Impartial games played on integer partitions and Young diagrams sit at an appealing intersection of enumerative combinatorics and combinatorial game theory~\cite{conway2001onag,berlekamp2001winning,siegel2013combinatorial,andrews1976theory}. Classical examples include Gale's Chomp~\cite{gale1974curious}, where removing a box deletes the entire hook or quadrant above and to its right, and the recently studied Left-Column Top-Row game (LCTR) of Gottlieb, Ili\'c, Krnc, and Mur\v{s}i\v{c}~\cite{gottlieb2023lctr,gottlieb2024lctr}, where players may remove only the leftmost column or the topmost row of a Young diagram.
+
+In a recent preprint, Ba\v{s}i\'c, Gottlieb, and Krnc~\cite{basic2026crim} introduced \emph{CRIM} (Column-Row Impartial Merge), a natural generalization of LCTR in which a player may remove \emph{any} existing row or \emph{any} existing column from the Young diagram of a partition $\lambda$, after which the separated pieces close up to form a single valid integer partition. Under normal play, the empty partition $\emptyset$ has no legal moves and is a $\cP$-position (a winning position for the previous player, or losing position for the player about to move). Ba\v{s}i\'c, Gottlieb, and Krnc determined the $\cP/\cN$-status of several structured families---including rectangles, staircases, their common generalization (\emph{rectairs}), \emph{Odds-Are-Even} (OAE) and \emph{Evens-Are-Odd} (EAO) partitions, and partitions with two or three parts---showed that CRIM is neither domestic nor returnable in the Conway--Gurvich--Ho hierarchy~\cite{gurvich2018tame}, and formulated the following structural conjecture.
+
+Recall that for an integer partition $\lambda = (\lambda_1, \dots, \lambda_r)$ with $\lambda_1 \ge \dots \ge \lambda_r \ge 1$ (having $r$ parts and largest part $\lambda_1$), \emph{Dyson's rank}~\cite{dyson1944some,atkin1954some} is the signed integer
+\begin{equation}
+\label{eq:dyson_rank}
+\rank(\lambda) \;:=\; \lambda_1 - r \;\in\; \Z,
+\end{equation}
+with the convention $\rank(\emptyset) := 0$.
+
+\begin{quote}
+\textbf{Conjecture~1 of Ba\v{s}i\'c, Gottlieb, and Krnc~\cite{basic2026crim}.} \emph{Every $\cP$-position (losing partition) of CRIM has even Dyson rank.}
+\end{quote}
+
+The purpose of this paper is to prove this conjecture by establishing an exact, closed-form characterization of \emph{all} $\cP$-positions and $\cN$-positions of CRIM. Our key tool is the standard binary boundary-word encoding of Young diagrams.
+
+\begin{definition}[Binary Boundary Word]
+\label{def:boundary_word}
+Let $\lambda$ be an integer partition with $r$ positive parts and largest part $\lambda_1$ (with $r = \lambda_1 = 0$ if $\lambda = \emptyset$). For each integer $k \ge 1$, let $c_k(\lambda) \ge 0$ denote the multiplicity of $k$ as a part of $\lambda$. The \emph{binary boundary word} of $\lambda$ is $w(\emptyset) := \eps$ (the empty word) and, for $\lambda \ne \emptyset$, the word $w(\lambda) \in \{0,1\}^{r+\lambda_1}$ defined by
+\begin{equation}
+\label{eq:to_word}
+w(\lambda) \;:=\; 0\, 1^{c_1(\lambda)}\, 0\, 1^{c_2(\lambda)}\, \cdots\, 0\, 1^{c_{\lambda_1}(\lambda)}.
+\end{equation}
+Geometrically, $w(\lambda)$ traces the lower-right rim of the English Young diagram of $\lambda$ from southwest to northeast, recording $0$ for each unit east step (corresponding to a column) and $1$ for each unit north step (corresponding to a row). A word $w \in \{0,1\}^*$ is a \emph{valid boundary word} if either $w = \eps$, or $L = |w| \ge 2$ with $w_0 = 0$ and $w_{L-1} = 1$ (using $0$-based indexing $w = w_0 w_1 \cdots w_{L-1}$).
+\end{definition}
+
+Because $w(\lambda)$ contains exactly $\lambda_1$ zeros and $r$ ones, its length is $L = r + \lambda_1$, and Dyson's signed rank satisfies the fundamental parity identity
+\begin{equation}
+\label{eq:rank_parity}
+\rank(\lambda) \;=\; \lambda_1 - r \;\equiv\; \lambda_1 + r \;=\; |w(\lambda)| \pmod{2}.
+\end{equation}
+Thus Conjecture~1 asserts precisely that every $\cP$-position of CRIM has an even-length binary boundary word.
+
+To characterize exactly which even-length words are $\cP$-positions, we introduce two threshold indices and a three-term parity invariant.
+
+\begin{definition}[The Parity Invariant $\Phi$ and Predicate $\IsPStar$]
+\label{def:ispstar}
+Let $w = w_0 w_1 \cdots w_{L-1}$ be a valid boundary word of even length $L \ge 2$. Define:
+\begin{align}
+q^*(w) &\;:=\; \min\bigl(\{\, i \in \{0,\dots,L-1\} : i \text{ is odd and } w_i = 0 \,\} \cup \{L\}\bigr), \label{eq:qstar}\\
+p^*(w) &\;:=\; \max\bigl(\{\, i \in \{0,\dots,L-1\} : i \text{ is even and } w_i = 1 \,\} \cup \{-1\}\bigr), \label{eq:pstar}\\
+z_L(w) &\;:=\; \#\{\, \text{even } i : 0 \le i < \min(p^*(w), q^*(w)) \text{ and } w_i = 0 \,\}, \label{eq:zL}\\
+o_R(w) &\;:=\; \#\{\, \text{odd } i : \max(p^*(w), q^*(w)) < i < L \text{ and } w_i = 1 \,\}, \label{eq:oR}\\
+k(w) &\;:=\; \#\{\, \text{even } i < L - 1 : p^*(w) < i \text{ and } i + 1 < q^*(w) \,\}, \label{eq:k_set}
+\end{align}
+and set
+\begin{equation}
+\label{eq:phi_def}
+\Phi(w) \;:=\; \bigl(z_L(w) + o_R(w) + k(w)\bigr) \bmod 2 \;\in\; \{0,1\}.
+\end{equation}
+We show in Lemma~\ref{lem:k_closed} that $k(w)$ admits the closed-form integer expression
+\begin{equation}
+\label{eq:k_closed}
+k(w) \;=\; \max\!\left(0,\; \left\lfloor \frac{q^*(w)}{2} \right\rfloor - \left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor\right).
+\end{equation}
+Finally, for any valid boundary word $w$, define the predicate $\IsPStar(w)$ by:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item $\IsPStar(\eps)$ holds;
+  \item if $|w|$ is odd, $\IsPStar(w)$ is false;
+  \item if $|w| \ge 2$ is even, $\IsPStar(w)$ holds if and only if $\Phi(w) = 0$.
+\end{itemize}
+\end{definition}
+
+Intuitively, $w$ consists of pairs $(w_{2t}, w_{2t+1})$ of adjacent bits. The threshold $q^*(w)$ marks the first odd index where the alternating pattern $0101\cdots$ is broken by an odd~$0$, while $p^*(w)$ marks the last even index where the pattern is broken by an even~$1$. When $p^*(w) < q^*(w)$, the middle region between $p^*(w)$ and $q^*(w)$ consists exclusively of $k(w)$ consecutive pairs $(0,1)$, each contributing $1$ to the parity sum $\Phi(w)$, while $z_L(w)$ counts even zeros strictly to the left of $\min(p^*,q^*)$ and $o_R(w)$ counts odd ones strictly to the right of $\max(p^*,q^*)$. When $p^*(w) > q^*(w)$, the middle region is empty ($k(w) = 0$, enforced by the explicit $\max(0,\cdot)$ clamp in~\eqref{eq:k_closed}), and only the outer counts $z_L(w)$ and $o_R(w)$ contribute.
+
+Our main results are as follows.
+
+\begin{theorem}[Exact Characterization of CRIM $\cP$- and $\cN$-Positions]
+\label{thm:main_char}
+For every integer partition $\lambda$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item $\lambda$ is a $\cP$-position of CRIM if and only if $\IsPStar(w(\lambda))$ holds;
+  \item $\lambda$ is an $\cN$-position of CRIM if and only if $\IsPStar(w(\lambda))$ does not hold.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Resolution of the Even-Rank Conjecture]
+\label{thm:even_rank}
+Every $\cP$-position $\lambda$ of CRIM has even Dyson rank $\rank(\lambda) = \lambda_1 - r \in 2\Z$.
+\end{theorem}
+
+Theorem~\ref{thm:even_rank} is an immediate one-line corollary of Theorem~\ref{thm:main_char} and~\eqref{eq:rank_parity}. Furthermore, Theorem~\ref{thm:main_char} immediately recovers and unifies the main explicit family characterizations proved by Ba\v{s}i\'c, Gottlieb, and Krnc~\cite{basic2026crim} and yields sharp algorithmic bounds for deciding CRIM positions.
+
+\begin{corollary}[Published Families from $\IsPStar$]
+\label{cor:families}
+Under normal-play CRIM:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Rectangles:} The $a \times b$ rectangle $(b^a)$ ($a, b \ge 1$) is a $\cP$-position if and only if $a \ge 2$, $b \ge 2$, and $a + b$ is even.
+  \item \emph{Staircases:} The staircase $(k, k-1, \dots, 1)$ ($k \ge 1$) is a $\cP$-position if and only if $k$ is even.
+  \item \emph{Two-part partitions:} A two-part partition $(a, b)$ with $a \ge b \ge 1$ is a $\cP$-position if and only if $a$ is even.
+\end{enumerate}
+\end{corollary}
+
+\begin{corollary}[Representation-Dependent Decision Complexity]
+\label{cor:complexity}
+Let $\lambda$ be a partition with $r$ parts, largest part $\lambda_1$, and $d$ distinct part sizes.
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item Given the binary boundary word $w(\lambda) \in \{0,1\}^{r+\lambda_1}$, whether $\lambda$ is a $\cP$-position or $\cN$-position can be decided in $O(r + \lambda_1)$ time and $O(1)$ auxiliary space.
+  \item Given the compact part-multiplicity encoding $\{(a_1, m_1), \dots, (a_d, m_d)\}$ ($1 \le a_1 < \dots < a_d = \lambda_1$, $m_j \ge 1$), the $\cP/\cN$-status of $\lambda$ can be decided in $O(d)$ arithmetic operations (additions, comparisons, and halvings on integers bounded by $r + \lambda_1$), which is strongly polynomial in the binary encoding length of $\lambda$.
+\end{enumerate}
+\end{corollary}
+
+\paragraph{Proof Overview and Organization.}
+In any finite impartial normal-play game, a subset $\mathcal{S}$ of positions equals the set of $\cP$-positions if and only if it is \emph{internally stable} (no move from $\mathcal{S}$ lands in $\mathcal{S}$) and \emph{externally complete} (every position outside $\mathcal{S}$ has a move into $\mathcal{S}$). Section~\ref{sec:words} formalizes CRIM, proves the exact move bijection between partitions and binary boundary words (Proposition~\ref{prop:word_bridge}), verifies~\eqref{eq:k_closed}, and establishes the invariance of $\Phi$ under Young-diagram conjugation (Lemma~\ref{lem:conj_symm}). Section~\ref{sec:even} treats even-length boundary words: interior moves always produce odd length, while every even-length top-row or left-column move flips $\Phi$ by $1$ (Lemma~\ref{lem:top_row_flip}); this immediately proves internal stability (Proposition~\ref{prop:even_stability}) and even-length completeness (Proposition~\ref{prop:even_complete}). Section~\ref{sec:odd} proves odd-length completeness (Proposition~\ref{prop:odd_complete}): apart from the extremal hooks $0^{L-1}1$ and $01^{L-1}$ (which move to $\eps$), every odd-length word of length $L \ge 5$ admits a winning \emph{interior} deletion (requiring no boundary trimming), resolved via a clean case analysis on two odd-index markers $q_L$ and $p_R$. Section~\ref{sec:corollaries} assembles Theorems~\ref{thm:main_char} and~\ref{thm:even_rank}, proves Corollaries~\ref{cor:families} and~\ref{cor:complexity}, and presents worked examples. Finally, Section~\ref{sec:lean} documents the standalone Lean~4.36.0 formal verification (\code{CrimEvenRank.lean}), exhaustive empirical cross-checks across $N \le 27$ and the $10 \times 10$ bounding box, and three open problems.
+
+\section{Binary Boundary Words, CRIM Moves, and Conjugation Symmetry}
+\label{sec:words}
+
+\subsection{Formal Game Rules and the Abstract Characterization Principle}
+\label{subsec:rules}
+
+An \emph{integer partition} $\lambda$ is a finite multiset of positive integers, written in weakly decreasing order as $\lambda = (\lambda_1, \dots, \lambda_r)$ with $\lambda_1 \ge \dots \ge \lambda_r \ge 1$ and size $|\lambda| := \sum_{i=1}^r \lambda_i$. For the empty partition $\emptyset$, we set $r = 0$, $\lambda_1 = 0$, and $|\emptyset| = 0$.
+
+\begin{definition}[CRIM Moves and Normal-Play Outcomes]
+\label{def:crim_rules}
+From a nonempty partition $\lambda = (\lambda_1, \dots, \lambda_r)$, a legal move in CRIM produces a partition $\mu$ by either:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Row removal:} deleting a single part $a \in \lambda$ (decrementing $c_a(\lambda)$ by $1$); or
+  \item \emph{Column removal:} choosing an index $j \in \{1, \dots, \lambda_1\}$ and replacing every part $a \in \lambda$ with $a \ge j$ by $a - 1$, discarding any resulting zeros. Denote the resulting partition by $\operatorname{remCol}_j(\lambda)$.
+\end{enumerate}
+Write $\lambda \to \mu$ if $\mu$ is obtained from $\lambda$ by a legal move. Under normal play, the sets $\cP$ and $\cN$ are defined inductively by:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item $\lambda \in \cP$ if and only if $\mu \in \cN$ for every $\mu$ with $\lambda \to \mu$ (in particular $\emptyset \in \cP$);
+  \item $\lambda \in \cN$ if and only if there exists $\mu \in \cP$ with $\lambda \to \mu$.
+\end{itemize}
+\end{definition}
+
+Note that column removal $\operatorname{remCol}_j(\lambda)$ is algebraically identical to taking the conjugate partition $\lambda'$, deleting one row of length $\lambda'_j$, and conjugating back. Every legal move strictly decreases the number of boxes $|\lambda|$: removing a part $a \ge 1$ decreases $|\lambda|$ by $a \ge 1$, and removing column $j \le \lambda_1$ decreases $|\lambda|$ by $\#\{i : \lambda_i \ge j\} \ge 1$. Because $|\lambda| \in \N$ is well-founded, standard induction on $|\lambda|$ yields the classical characterization principle~\cite{conway2001onag,siegel2013combinatorial}.
+
+\begin{lemma}[Abstract Characterization Principle]
+\label{lem:abstract_char}
+Let $\mathcal{S}$ be a set of integer partitions satisfying:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Stability:} if $\lambda \in \mathcal{S}$ and $\lambda \to \mu$, then $\mu \notin \mathcal{S}$;
+  \item \emph{Completeness:} if $\lambda \notin \mathcal{S}$, then there exists $\mu \in \mathcal{S}$ with $\lambda \to \mu$.
+\end{enumerate}
+Then $\cP = \mathcal{S}$ and $\cN = \mathcal{S}^c$.
+\end{lemma}
+
+\begin{proof}
+We proceed by strong induction on $|\lambda|$. Suppose the claim holds for all partitions $\mu$ with $|\mu| < |\lambda|$. If $\lambda \in \mathcal{S}$, then every move $\lambda \to \mu$ satisfies $|\mu| < |\lambda|$ and $\mu \notin \mathcal{S}$ by stability, hence $\mu \in \cN$ by the induction hypothesis, so $\lambda \in \cP$. Conversely, if $\lambda \notin \mathcal{S}$, completeness furnishes a move $\lambda \to \mu$ with $\mu \in \mathcal{S}$; since $|\mu| < |\lambda|$, the induction hypothesis gives $\mu \in \cP$, so $\lambda \in \cN$. Since $\cP$ and $\cN$ are disjoint (if $\lambda \in \cP \cap \cN$, some move $\lambda \to \mu$ has $\mu \in \cP \cap \cN$, impossible by induction), it follows that $\cP = \mathcal{S}$ and $\cN = \mathcal{S}^c$.
+\end{proof}
+
+\subsection{The Boundary-Word Move Bijection}
+\label{subsec:word_bridge}
+
+Recall Definition~\ref{def:boundary_word}: $w(\emptyset) = \eps$, and for $\lambda \ne \emptyset$, $w(\lambda) = 0\,1^{c_1(\lambda)}\,0\,1^{c_2(\lambda)}\cdots 0\,1^{c_{\lambda_1}(\lambda)}$. The map $\lambda \mapsto w(\lambda)$ is a bijection between all integer partitions and all valid boundary words: given a nonempty valid word $w$ of length $L \ge 2$ with $w_0 = 0$ and $w_{L-1} = 1$, reading the number of $1$s immediately following the $j$-th $0$-bit (for $1 \le j \le \#\{i : w_i = 0\}$) uniquely recovers the multiplicities $c_j(\lambda)$ with $c_{\lambda_1}(\lambda) \ge 1$. Moreover, $w(\lambda)$ contains $\lambda_1$ zeros and $\sum_{j=1}^{\lambda_1} c_j(\lambda) = r$ ones, so $|w(\lambda)| = r + \lambda_1$.
+
+For any nonempty word $w = w_0 \cdots w_{L-1}$ of length $L \ge 2$, define three deletion operators:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Interior deletion:} for $0 < i < L - 1$, let $\delAt(w, i) := w_0 \cdots w_{i-1} w_{i+1} \cdots w_{L-1}$ (length $L - 1$, no trimming).
+  \item \emph{Top-row deletion:} let $\delTop(w)$ be obtained by deleting the final bit $w_{L-1} = 1$ and stripping all newly exposed trailing $0$s (yielding $\eps$ if no $1$ remains).
+  \item \emph{Left-column deletion:} let $\delLeft(w)$ be obtained by deleting the initial bit $w_0 = 0$ and stripping all newly exposed leading $1$s (yielding $\eps$ if no $0$ remains).
+\end{itemize}
+Write $w \rightsquigarrow w'$ if $w$ is nonempty and $w'$ is equal to $\delTop(w)$, $\delLeft(w)$, or $\delAt(w, i)$ for some interior index $0 < i < |w| - 1$. Observe that every $w'$ with $w \rightsquigarrow w'$ is again a valid boundary word. Figure~\ref{fig:bijection} illustrates the boundary-word bijection and the distinction between interior and endpoint moves.
+
+\begin{figure}[t]
+\centering
+\setlength{\unitlength}{0.78mm}
+\begin{picture}(202,68)(0,-4)
+  % --- Left panel: Young diagram of (4,2,2,1) ---
+  \put(0,58){\small\textbf{(a)} $\lambda = (4,2,2,1)$}
+  \put(6,50){\line(1,0){40}}
+  \put(6,40){\line(1,0){40}}
+  \put(6,30){\line(1,0){20}}
+  \put(6,20){\line(1,0){20}}
+  \put(6,10){\line(1,0){10}}
+  \put(6,10){\line(0,1){40}}
+  \put(16,10){\line(0,1){40}}
+  \put(26,20){\line(0,1){30}}
+  \put(36,40){\line(0,1){10}}
+  \put(46,40){\line(0,1){10}}
+  \linethickness{1.2pt}
+  \put(6,10){\line(1,0){10}}
+  \put(16,10){\line(0,1){10}}
+  \put(16,20){\line(1,0){10}}
+  \put(26,20){\line(0,1){20}}
+  \put(26,40){\line(1,0){20}}
+  \put(46,40){\line(0,1){10}}
+  \linethickness{0.4pt}
+  \put(9.5,6.2){\scriptsize $0_0$}
+  \put(17.0,12.0){\scriptsize $1_1$}
+  \put(20.8,16.2){\scriptsize $0_2$}
+  \put(27.2,23.5){\scriptsize $1_3$}
+  \put(27.0,32.0){\scriptsize $1_4$}
+  \put(30.8,36.2){\scriptsize $0_5$}
+  \put(40.0,36.2){\scriptsize $0_6$}
+  \put(47.5,43.5){\scriptsize $1_7$}
+  \put(0,1.2){\scriptsize $w(\lambda) = 01011001$}
+  \put(0,-3.5){\scriptsize SW $\to$ NE rim ($L = 8$)}
+
+  % --- Middle panel: interior column removal j=3 ---
+  \put(70,58){\small\textbf{(b)} Interior: remove col $3$}
+  \put(76,50){\line(1,0){30}}
+  \put(76,40){\line(1,0){30}}
+  \put(76,30){\line(1,0){20}}
+  \put(76,20){\line(1,0){20}}
+  \put(76,10){\line(1,0){10}}
+  \put(76,10){\line(0,1){40}}
+  \put(86,10){\line(0,1){40}}
+  \put(96,20){\line(0,1){30}}
+  \put(106,40){\line(0,1){10}}
+  \linethickness{1.2pt}
+  \put(76,10){\line(1,0){10}}
+  \put(86,10){\line(0,1){10}}
+  \put(86,20){\line(1,0){10}}
+  \put(96,20){\line(0,1){20}}
+  \put(96,40){\line(1,0){10}}
+  \put(106,40){\line(0,1){10}}
+  \linethickness{0.4pt}
+  \put(70,2){\scriptsize $\mu = (3,2,2,1)$}
+  \put(70,-3){\scriptsize $\delAt(w,5) = 0101101$ (no trim)}
+
+  % --- Right panel: top-row removal (trimming) ---
+  \put(142,58){\small\textbf{(c)} Endpoint: remove row $1$}
+  \put(148,40){\line(1,0){20}}
+  \put(148,30){\line(1,0){20}}
+  \put(148,20){\line(1,0){20}}
+  \put(148,10){\line(1,0){10}}
+  \put(148,10){\line(0,1){30}}
+  \put(158,10){\line(0,1){30}}
+  \put(168,20){\line(0,1){20}}
+  \linethickness{1.2pt}
+  \put(148,10){\line(1,0){10}}
+  \put(158,10){\line(0,1){10}}
+  \put(158,20){\line(1,0){10}}
+  \put(168,20){\line(0,1){20}}
+  \linethickness{0.4pt}
+  \put(142,2){\scriptsize $\mu = (2,2,1)$}
+  \put(142,-3){\scriptsize $\delTop(w) = 01011$ (trims $0_5 0_6$)}
+\end{picture}
+\caption{Young diagram to binary boundary-word correspondence for $\lambda = (4,2,2,1)$ ($r = 4$, $\lambda_1 = 4$, $\rank(\lambda) = 0$, $w(\lambda) = 01011001$, subscripts indicating $0$-based bit indices). Removing an interior column or non-unique top row deletes a single interior bit without trimming~\textbf{(b)}; removing a unique largest part deletes $w_{L-1} = 1$ and trims newly exposed trailing $0$s~\textbf{(c)}.}
+\label{fig:bijection}
+\end{figure}
+
+\begin{proposition}[Boundary-Word Move Bijection]
+\label{prop:word_bridge}
+Let $\lambda$ be a partition and let $w = w(\lambda)$.
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item If $\lambda \to \mu$, then $w \rightsquigarrow w(\mu)$.
+  \item Conversely, if $w \rightsquigarrow w'$, then there exists a partition $\mu$ with $\lambda \to \mu$ and $w(\mu) = w'$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+We analyze row removals and column removals directly on~\eqref{eq:to_word}. Let $\lambda \ne \emptyset$ have largest part $c = \lambda_1 \ge 1$ and $r \ge 1$ parts, so $w = 0\,1^{c_1}\,0\,1^{c_2}\cdots 0\,1^{c_c}$ with $c_c \ge 1$ and $L = r + c \ge 2$. Write $B_t := 0\,1^{c_t}$ for the $t$-th block ($1 \le t \le c$).
+
+\medskip
+\noindent\textbf{Part (1).} Suppose $\lambda \to \mu$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Row removal of a part $a \in \lambda$:} This decrements $c_a$ by $1$ and leaves all other $c_t$ unchanged.
+  \begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+    \item If $a < c$, or if $a = c$ and $c_c \ge 2$, then the largest part of $\mu$ remains $c$, so $w(\mu)$ is obtained from $w$ by deleting one $1$-bit inside block $B_a$ at an index strictly before $L - 1$ (and strictly after $0$, since $w_0 = 0$). Hence $w(\mu) = \delAt(w, i)$ for an interior index $0 < i < L - 1$.
+    \item If $a = c$ and $c_c = 1$, then block $B_c = 01$ ends with the sole final bit $w_{L-1} = 1$. If no other parts exist ($r = 1$), then $\mu = \emptyset$ and $w = 0^c 1$, so $\delTop(w) = \eps = w(\mu)$. Otherwise, the new largest part of $\mu$ is $c' = \max\{t < c : c_t \ge 1\}$, so blocks $B_{c'+1}, \dots, B_{c-1}$ are all single zeros $0$, and block $B_c$ contributes a trailing $0$ after deleting $w_{L-1}$. Stripping all $c - c'$ trailing zeros from $w_0 \cdots w_{L-2}$ yields precisely $B_1 \cdots B_{c'} = w(\mu)$, i.e., $w(\mu) = \delTop(w)$.
+  \end{itemize}
+  \item \emph{Column removal $\mu = \operatorname{remCol}_j(\lambda)$ ($1 \le j \le c$):} Decrementing every part $\ge j$ by $1$ maps parts of size $j$ to $j - 1$, parts of size $t > j$ to $t - 1$, and leaves parts $< j$ unchanged.
+  \begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+    \item If $j \ge 2$, then parts of size $j$ merge with parts of size $j - 1$, so the new multiplicities are $c'_{j-1} = c_{j-1} + c_j$, $c'_t = c_{t+1}$ for $j \le t \le c - 1$, and $c'_t = c_t$ for $t < j - 1$, with new largest part $c - 1$ (since $c_c \ge 1$ and $j \le c$). In $w$, this merges $B_{j-1} B_j = 0\,1^{c_{j-1}}\,0\,1^{c_j}$ into $0\,1^{c_{j-1} + c_j}$ while keeping all other blocks intact---which is precisely deleting the $0$-bit at the start of $B_j$. Because $j \ge 2$ and $w_{L-1} = 1$, that $0$-bit lies at an interior index $0 < i < L - 1$, so $w(\mu) = \delAt(w, i)$.
+    \item If $j = 1$, all parts of size $1$ drop to $0$ and vanish, while every part of size $t \ge 2$ becomes $t - 1$. If $c = 1$, then $\mu = \emptyset$ and $w = 0\,1^r$, so $\delLeft(w) = \eps = w(\mu)$. If $c \ge 2$, then the new multiplicities are $c'_t = c_{t+1}$ for $1 \le t \le c - 1$ with new largest part $c - 1$, so $w(\mu) = B_2 \cdots B_c$. Since $B_1 = 0\,1^{c_1}$ and $B_2$ begins with $0$, deleting $w_0 = 0$ and stripping the $c_1$ leading ones produces precisely $B_2 \cdots B_c = \delLeft(w)$.
+  \end{itemize}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Part (2).} Conversely, suppose $w \rightsquigarrow w'$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item If $w' = \delTop(w)$: if $c_c = 1$, removing a part $c$ gives $w(\mu) = \delTop(w)$ by Part~(1); if $c_c \ge 2$, then $w_{L-2} = 1$, so $\delTop(w)$ does not trim any zeros and equals $\delAt(w, L - 2)$, which is realized by removing one part of size $c$.
+  \item If $w' = \delLeft(w)$: removing column $1$ always yields $w(\operatorname{remCol}_1(\lambda)) = \delLeft(w)$ by Part~(1).
+  \item If $w' = \delAt(w, i)$ with $0 < i < L - 1$: every bit $w_i$ lies in a unique block $B_t = 0\,1^{c_t}$. If $w_i = 0$, then $t \ge 2$ (as $i > 0$), and removing column $t$ realizes $\delAt(w, i)$. If $w_i = 1$, then $c_t \ge 1$ and either $t < c$ or ($t = c$ and $c_c \ge 2$, because $i < L - 1$); removing one part of size $t$ realizes $\delAt(w, i)$.\qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Closed Form for \texorpdfstring{$k(w)$}{k(w)} and Conjugation Symmetry}
+\label{subsec:k_and_conj}
+
+Before proving stability and completeness, we verify the closed-form formula~\eqref{eq:k_closed} for $k(w)$ and establish the symmetry of $\Phi$ under Young-diagram conjugation.
+
+\begin{lemma}[Closed-Form Formula for $k(w)$]
+\label{lem:k_closed}
+For every valid boundary word $w$ of even length $L \ge 2$,
+\begin{align*}
+k(w) &\;=\; \#\{\, \text{even } i < L - 1 : p^*(w) < i \text{ and } i + 1 < q^*(w) \,\} \\
+     &\;=\; \max\!\left(0,\; \left\lfloor \frac{q^*(w)}{2} \right\rfloor - \left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor\right).
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+Write $i = 2t$ with $t \in \Z_{\ge 0}$. By~\eqref{eq:pstar}, either $p^*(w) = -1$ (so $\lfloor (p^*(w)+2)/2 \rfloor = 0$ and $p^*(w) < 2t \iff t \ge 0$), or $p^*(w) = 2s$ is even (so $\lfloor (p^*(w)+2)/2 \rfloor = s + 1$ and $p^*(w) < 2t \iff t \ge s + 1$). In both cases,
+\[
+p^*(w) < 2t \;\Longleftrightarrow\; t \;\ge\; \left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor.
+\]
+Similarly, by~\eqref{eq:qstar}, either $q^*(w) = L$ is even (so $2t + 1 < L \iff 2t \le L - 2 \iff t < L/2 = \lfloor q^*(w)/2 \rfloor$), or $q^*(w) = 2u + 1 < L$ is odd (so $2t + 1 < 2u + 1 \iff t < u = \lfloor q^*(w)/2 \rfloor$). Because $q^*(w) \le L$, the condition $2t + 1 < q^*(w)$ automatically implies $2t < L - 1$. Hence the counted even indices $i = 2t$ are in bijection with integers $t$ satisfying
+\[
+\left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor \;\le\; t \;<\; \left\lfloor \frac{q^*(w)}{2} \right\rfloor,
+\]
+whose cardinality is $\max\bigl(0,\, \lfloor q^*(w)/2 \rfloor - \lfloor (p^*(w)+2)/2 \rfloor\bigr)$.
+\end{proof}
+
+\begin{remark}
+In~\eqref{eq:k_closed}, the explicit $\max(0,\cdot)$ clamp is essential whenever $q^*(w) < p^*(w) + 2$: for instance, $\lambda = (4,2)$ has $w = 001001$ ($L = 6$), $q^* = 1$, $p^* = 2$, so $\lfloor q^*/2 \rfloor - \lfloor (p^*+2)/2 \rfloor = 0 - 2 = -2$, whereas $k(w) = 0$.
+\end{remark}
+
+For any word $w = w_0 w_1 \cdots w_{L-1} \in \{0,1\}^L$, define its \emph{conjugate word} $\conj{w}$ by reversing $w$ and complementing every bit:
+\begin{equation}
+\label{eq:conj_word}
+\conj{w}_i \;:=\; 1 - w_{L - 1 - i} \qquad (0 \le i < L),
+\end{equation}
+with $\conj{\eps} := \eps$. Geometrically, reflecting a Young diagram across its main diagonal reverses its southwest-to-northeast rim and exchanges east steps ($0$) with north steps ($1$), so $w(\lambda') = \conj{w(\lambda)}$. Clearly $\conj{\conj{w}} = w$, $|\conj{w}| = |w|$, and $\conj{w}$ is valid whenever $w$ is valid.
+
+\begin{lemma}[Conjugation Symmetry of $\Phi$ and Word Moves]
+\label{lem:conj_symm}
+Let $w$ be a valid boundary word of length $L \ge 2$.
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Move equivariance:} $\conj{\delTop(w)} = \delLeft(\conj{w})$, $\conj{\delLeft(w)} = \delTop(\conj{w})$, and $\conj{\delAt(w, i)} = \delAt(\conj{w}, L - 1 - i)$ for every $0 < i < L - 1$. In particular, $w \rightsquigarrow w'$ if and only if $\conj{w} \rightsquigarrow \conj{w'}$.
+  \item \emph{Invariant symmetry:} If $L$ is even, then
+  \begin{gather*}
+  q^*(\conj{w}) = L - 1 - p^*(w), \qquad p^*(\conj{w}) = L - 1 - q^*(w), \\
+  z_L(\conj{w}) = o_R(w), \qquad o_R(\conj{w}) = z_L(w), \qquad k(\conj{w}) = k(w).
+  \end{gather*}
+  Consequently, $\Phi(\conj{w}) = \Phi(w)$, and hence $\IsPStar(\conj{w}) \iff \IsPStar(w)$ for every valid word $w$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) is immediate from~\eqref{eq:conj_word}: reversing and complementing turns the last bit into the first bit, trailing $0$s into leading $1$s, and index $i$ into $L - 1 - i$.
+
+For Part~(2), assume $L$ is even, so the involution $i \mapsto L - 1 - i$ on $\{0, \dots, L-1\}$ swaps even and odd indices. By~\eqref{eq:conj_word}, an index $j \in \{0,\dots,L-1\}$ is odd with $\conj{w}_j = 0$ if and only if $i := L - 1 - j$ is even with $w_i = 1$. If no such $i$ exists, then $p^*(w) = -1$ and $q^*(\conj{w}) = L = L - 1 - (-1)$; otherwise the smallest such $j$ corresponds to the largest such $i$, giving $q^*(\conj{w}) = L - 1 - p^*(w)$. Applying this identity to $\conj{w}$ and using $\conj{\conj{w}} = w$ yields $p^*(\conj{w}) = L - 1 - q^*(w)$.
+
+Next, $j < \min(p^*(\conj{w}), q^*(\conj{w})) = L - 1 - \max(p^*(w), q^*(w))$ holds if and only if $i = L - 1 - j > \max(p^*(w), q^*(w))$, and $j$ is even with $\conj{w}_j = 0$ if and only if $i$ is odd with $w_i = 1$. Therefore $z_L(\conj{w}) = o_R(w)$, and replacing $w$ by $\conj{w}$ gives $o_R(\conj{w}) = z_L(w)$. Finally, an even index $j < L - 1$ satisfies $p^*(\conj{w}) < j$ and $j + 1 < q^*(\conj{w})$ if and only if the even index $i := L - 2 - j$ satisfies $i + 1 = L - 1 - j < L - 1 - p^*(\conj{w}) = q^*(w)$ and $i = L - 1 - (j + 1) > L - 1 - q^*(\conj{w}) = p^*(w)$. Thus $j \mapsto L - 2 - j$ is a bijection between the sets counted by $k(\conj{w})$ and $k(w)$, giving $k(\conj{w}) = k(w)$. Summing modulo $2$ yields $\Phi(\conj{w}) = \Phi(w)$.
+\end{proof}
+
+\section{Even-Length Analysis: Flip Lemma, Stability, and Completeness}
+\label{sec:even}
+
+Throughout this section, let $w = w_0 w_1 \cdots w_{L-1}$ be a valid boundary word of even length $L \ge 2$ (so $w_0 = 0$ and $w_{L-1} = 1$). We first evaluate $\Phi$ on the two extremal hook words (single-row and single-column partitions).
+
+\begin{lemma}[Extremal Even Hooks]
+\label{lem:extremal_hooks}
+For every even $L \ge 2$, $\Phi(0^{L-1} 1) = \Phi(0 1^{L-1}) = 1$.
+\end{lemma}
+
+\begin{proof}
+Let $w = 0^{L-1} 1$. Because $w_{L-1} = 1$ lies at the odd index $L - 1$ and all earlier bits are $0$, no even index has bit $1$, so $p^*(w) = -1$ and $z_L(w) = 0$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item If $L = 2$ ($w = 01$), then $q^*(w) = 2$, $o_R(w) = 0$, and $k(w) = \max(0, 1 - 0) = 1$, so $\Phi(w) = 1$.
+  \item If $L \ge 4$, then $w_1 = 0$, so $q^*(w) = 1$, $k(w) = \max(0, 0 - 0) = 0$, and the unique odd $1$-bit in $(1, L)$ is $w_{L-1} = 1$, giving $o_R(w) = 1$ and $\Phi(w) = 1$.
+\end{itemize}
+Since $\conj{0^{L-1} 1} = 0 1^{L-1}$, Lemma~\ref{lem:conj_symm} gives $\Phi(0 1^{L-1}) = \Phi(0^{L-1} 1) = 1$.
+\end{proof}
+
+The engine behind both even-length stability and even-length completeness is that any boundary move from an even-length word to another nonempty even-length word flips $\Phi$ deterministically.
+
+\begin{lemma}[Top-Row and Left-Column Flip Lemma]
+\label{lem:top_row_flip}
+Let $w$ be a valid boundary word of even length $L \ge 2$.
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item If $w' = \delTop(w)$ is nonempty and has even length, then $\Phi(w') = 1 - \Phi(w)$.
+  \item If $w' = \delLeft(w)$ is nonempty and has even length, then $\Phi(w') = 1 - \Phi(w)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:conj_symm}, Part~(2) follows immediately from Part~(1) applied to $\conj{w}$. To prove Part~(1), suppose $w' = \delTop(w)$ is nonempty and has even length $L' \ge 2$. By definition of $\delTop$, $w'$ is the prefix $w_0 \cdots w_{p_{\mathrm{prev}}}$ where $p_{\mathrm{prev}} := L' - 1$ is the largest index $< L - 1$ with $w_{p_{\mathrm{prev}}} = 1$. Since $L'$ is even, $p_{\mathrm{prev}}$ is odd, $1 \le p_{\mathrm{prev}} \le L - 3$, and
+\[
+w_i = 0 \quad \text{for every } i \in (p_{\mathrm{prev}}, L - 1).
+\]
+In particular, no even index in $(p_{\mathrm{prev}}, L - 1)$ has bit $1$, and $p_{\mathrm{prev}}$ itself is odd; therefore $w$ and $w'$ share the exact same set of even $1$-bits, so
+\[
+p^*(w') = p^*(w) < p_{\mathrm{prev}}.
+\]
+Observe also that $q^*(w) \ne p_{\mathrm{prev}}$, because $w_{p_{\mathrm{prev}}} = 1$ whereas any odd $q^*(w) < L$ satisfies $w_{q^*(w)} = 0$. We split into three exhaustive subcases according to $q^*(w)$ and $p_{\mathrm{prev}}$.
+
+\begin{itemize}[leftmargin=1.8em,itemsep=3pt]
+  \item \textbf{Subcase 1 ($q^*(w) < p_{\mathrm{prev}}$):} The first odd $0$-bit of $w$ lies strictly inside $w'$, so $q^*(w') = q^*(w)$. Since $p^*$ and $q^*$ are unchanged and $\min(p^*, q^*) < p_{\mathrm{prev}} < L'$, both $z_L(w') = z_L(w)$ and $k(w') = k(w)$ are unchanged. On the right, $\max(p^*, q^*) < p_{\mathrm{prev}}$, and the only odd $1$-bit of $w$ at or above $L' = p_{\mathrm{prev}} + 1$ is $w_{L-1} = 1$ (all bits in $(p_{\mathrm{prev}}, L - 1)$ are $0$). Hence $o_R(w) = o_R(w') + 1$, so $\Phi(w') = 1 - \Phi(w)$.
+
+  \item \textbf{Subcase 2 ($q^*(w) > p_{\mathrm{prev}}$ and $p_{\mathrm{prev}} = L - 3$):} Here $L' = L - 2$. Because $w$ has no odd $0$-bit below $L - 3$, $w_{L-3} = 1$, and $w_{L-1} = 1$, $w$ has no odd $0$-bit at all, so $q^*(w) = L$ and $q^*(w') = L' = L - 2$. Since $p^*(w') = p^*(w) < p_{\mathrm{prev}} = L - 3 < L'$, we have $\min(p^*(w'), q^*(w')) = p^*(w) = \min(p^*(w), q^*(w))$, giving $z_L(w') = z_L(w)$. Also $\max(p^*(w), q^*(w)) = L$ and $\max(p^*(w'), q^*(w')) = L'$, so $o_R(w) = o_R(w') = 0$. Finally, since $p^*(w) < L - 3$ is either $-1$ or an even integer $\le L - 4$, we have $\lfloor (p^*(w) + 2)/2 \rfloor \le (L - 2)/2 = L'/2$, whence~\eqref{eq:k_closed} yields
+  \[
+  k(w) \;=\; \frac{L}{2} - \left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor \;=\; \left(\frac{L - 2}{2} - \left\lfloor \frac{p^*(w) + 2}{2} \right\rfloor\right) + 1 \;=\; k(w') + 1.
+  \]
+  (Equivalently, the final pair $(L - 2, L - 1)$ is counted in $k(w)$ and removed in $w'$.) Thus $\Phi(w') = 1 - \Phi(w)$.
+
+  \item \textbf{Subcase 3 ($q^*(w) > p_{\mathrm{prev}}$ and $p_{\mathrm{prev}} \le L - 5$):} Because $p_{\mathrm{prev}} + 2$ is odd and satisfies $p_{\mathrm{prev}} < p_{\mathrm{prev}} + 2 < L - 1$, we have $w_{p_{\mathrm{prev}} + 2} = 0$. Since $q^*(w) > p_{\mathrm{prev}}$ and $q^*(w)$ is odd, $w$ has no odd $0$-bit below $p_{\mathrm{prev}} + 2$, so $q^*(w) = p_{\mathrm{prev}} + 2$ while $q^*(w') = L' = p_{\mathrm{prev}} + 1$. Note that $p^*(w') = p^*(w) < p_{\mathrm{prev}} < q^*(w') < q^*(w)$, so $\min(p^*, q^*) = p^*$ is unchanged and $z_L(w') = z_L(w)$. Moreover, since $p_{\mathrm{prev}}$ is odd,
+  \[
+  \left\lfloor \frac{q^*(w)}{2} \right\rfloor \;=\; \left\lfloor \frac{p_{\mathrm{prev}} + 2}{2} \right\rfloor \;=\; \frac{p_{\mathrm{prev}} + 1}{2} \;=\; \left\lfloor \frac{q^*(w')}{2} \right\rfloor,
+  \]
+  so $k(w') = k(w)$ by~\eqref{eq:k_closed}. Finally, $\max(p^*(w'), q^*(w')) = L'$ gives $o_R(w') = 0$, whereas $\max(p^*(w), q^*(w)) = p_{\mathrm{prev}} + 2$ leaves $w_{L-1} = 1$ as the sole odd $1$-bit in $(p_{\mathrm{prev}} + 2, L)$, giving $o_R(w) = 1$. Hence $\Phi(w') = 1 - \Phi(w)$.\qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proposition}[Internal Stability of $\IsPStar$]
+\label{prop:even_stability}
+If $w$ is a valid boundary word with $\IsPStar(w)$ and $w \rightsquigarrow w'$, then $\IsPStar(w')$ does not hold.
+\end{proposition}
+
+\begin{proof}
+Since $w \rightsquigarrow w'$, $w$ is nonempty; because $\IsPStar(w)$ holds, $w$ has even length $L \ge 2$ and $\Phi(w) = 0$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item If $w' = \delAt(w, i)$ for an interior index $0 < i < L - 1$, then $|w'| = L - 1$ is odd, so $\IsPStar(w')$ is false.
+  \item If $w' = \delTop(w)$, then $w' \ne \eps$ (otherwise $w = 0^{L-1} 1$, contradicting $\Phi(w) = 0$ by Lemma~\ref{lem:extremal_hooks}). If $|w'|$ is odd, $\IsPStar(w')$ is false; if $|w'|$ is even, Lemma~\ref{lem:top_row_flip}(1) gives $\Phi(w') = 1 - \Phi(w) = 1$, so $\IsPStar(w')$ is false.
+  \item If $w' = \delLeft(w)$, the identical argument using Lemma~\ref{lem:extremal_hooks} and Lemma~\ref{lem:top_row_flip}(2) shows that $\IsPStar(w')$ is false.\qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proposition}[Even-Length Completeness]
+\label{prop:even_complete}
+If $w$ is a valid boundary word of even length $L \ge 2$ with $\Phi(w) = 1$, then either $\delTop(w)$ or $\delLeft(w)$ satisfies $\IsPStar$.
+\end{proposition}
+
+\begin{proof}
+Suppose for contradiction that neither $w_T := \delTop(w)$ nor $w_L := \delLeft(w)$ satisfies $\IsPStar$. Then neither $w_T$ nor $w_L$ can be $\eps$ (since $\IsPStar(\eps)$ holds), and neither can have even length (otherwise Lemma~\ref{lem:top_row_flip} would give $\Phi = 1 - \Phi(w) = 0$, so $\IsPStar$ would hold). Therefore both $w_T$ and $w_L$ are nonempty words of \emph{odd} length.
+
+Because $w_T$ has odd length $L_T \ge 3$ (a nonempty valid word has length $\ge 2$), the last $1$-bit of $w$ strictly before $L - 1$ sits at the even index $p_0 := L_T - 1 \ge 2$ (as $w_0 = 0$, $p_0 \ne 0$). Consequently:
+\begin{equation}
+\label{eq:even_comp_right}
+w_{p_0} = 1, \qquad p_0 \ge 2 \text{ is even}, \qquad \text{and } w_i = 0 \text{ for every } i \in (p_0, L - 1).
+\end{equation}
+In particular, no even index $> p_0$ has bit $1$, so $p^*(w) = p_0 \ge 2$.
+
+Symmetrically, because $w_L$ has odd length $L_L \ge 3$, the first $0$-bit of $w$ strictly after $0$ sits at the odd index $q_0 := L - L_L \le L - 3$ (as $w_{L-1} = 1$). Consequently:
+\begin{equation}
+\label{eq:even_comp_left}
+w_{q_0} = 0, \qquad q_0 \le L - 3 \text{ is odd}, \qquad \text{and } w_i = 1 \text{ for every } i \in (0, q_0).
+\end{equation}
+In particular, no odd index $< q_0$ has bit $0$, so $q^*(w) = q_0 \le L - 3$.
+
+We claim that $q^*(w) \le p^*(w) + 1$. Indeed, since $q^*(w)$ is odd and $p^*(w)$ is even, if $q^*(w) > p^*(w) + 1$ then $q^*(w) \ge p^*(w) + 3$, so the index $i := p^*(w) + 1$ lies in both $(p^*(w), L - 1)$ and $(0, q^*(w))$, forcing $w_i = 0$ by~\eqref{eq:even_comp_right} and $w_i = 1$ by~\eqref{eq:even_comp_left}, a contradiction. Hence $q^*(w) \le p^*(w) + 1$. Let us verify the three terms of $\Phi(w)$ directly from $q^*(w) \le p^*(w) + 1$:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item $k(w) = \max\bigl(0,\, \lfloor q^*/2 \rfloor - \lfloor (p^* + 2)/2 \rfloor\bigr) = 0$, because $q^* \le p^* + 1 < p^* + 2$.
+  \item Every even index $i$ with $0 < i < \min(p^*, q^*) \le q^*$ satisfies $w_i = 1$ by~\eqref{eq:even_comp_left}, while $w_0 = 0$ and $0 < \min(p^*, q^*)$ (as $p^* \ge 2$ and $q^* \ge 1$). Thus $z_L(w) = 1$ (only $i = 0$).
+  \item Every odd index $i$ with $\max(p^*, q^*) < i < L - 1$ satisfies $i > p^*$ and hence $w_i = 0$ by~\eqref{eq:even_comp_right}, while $w_{L-1} = 1$ and $\max(p^*, q^*) < L - 1$ (as $p^* \le L - 2$ is even and $q^* \le L - 3$). Thus $o_R(w) = 1$ (only $i = L - 1$).
+\end{itemize}
+Therefore $\Phi(w) = (1 + 1 + 0) \bmod 2 = 0$, contradicting $\Phi(w) = 1$.
+\end{proof}
+
+\section{Odd-Length Completeness}
+\label{sec:odd}
+
+It remains to show that every valid boundary word of odd length admits a legal move to a word satisfying $\IsPStar$. In fact, apart from the two extremal hooks (which move directly to $\eps$), every odd-length word has a winning \emph{interior} deletion requiring no boundary trimming at all.
+
+\begin{proposition}[Odd-Length Completeness]
+\label{prop:odd_complete}
+For every valid boundary word $w$ of odd length $L \ge 3$, there exists $w'$ with $w \rightsquigarrow w'$ and $\IsPStar(w')$.
+\end{proposition}
+
+Let $w = w_0 \cdots w_{L-1}$ have odd length $L \ge 3$, with $w_0 = 0$ and $w_{L-1} = 1$. If $w = 0^{L-1} 1$, then $\delTop(w) = \eps$ satisfies $\IsPStar$. If $w = 0 1^{L-1}$, then $\delLeft(w) = \eps$ satisfies $\IsPStar$.
+
+Assume henceforth that $w \ne 0^{L-1} 1$ and $w \ne 0 1^{L-1}$. In particular, $w$ contains at least one interior $1$-bit and at least one interior $0$-bit, so $L \ge 5$ (for $L = 3$, the only valid words are $001$ and $011$). For any interior index $s \in \{1, \dots, L - 2\}$, denote by
+\[
+w^{(s)} \;:=\; \delAt(w, s)
+\]
+the valid boundary word of even length $L - 1 \ge 4$ obtained by deleting $w_s$:
+\begin{equation}
+\label{eq:delat_shift}
+w^{(s)}_i \;=\;
+\begin{cases}
+w_i, & 0 \le i < s,\\
+w_{i+1}, & s \le i < L - 1.
+\end{cases}
+\end{equation}
+Notice how interior deletion shifts parity: bits strictly before $s$ keep their index parity, while bits strictly after $s$ flip their index parity (so odd indices $> s$ in $w$ become even indices $\ge s$ in $w^{(s)}$, and even indices $> s$ in $w$ become odd indices $\ge s$ in $w^{(s)}$).
+
+To organize the analysis cleanly, define two odd-index threshold markers on $w$:
+\begin{align}
+q_L &\;:=\; \min\bigl(\{\, \text{odd } j < L : w_j = 0 \,\} \cup \{L\}\bigr), \label{eq:qL_def}\\
+p_R &\;:=\; \max\bigl(\{\, \text{odd } j < L : w_j = 1 \,\} \cup \{-1\}\bigr). \label{eq:pR_def}
+\end{align}
+Since $q_L$ is either $L$ or an odd index with $w_{q_L} = 0$, and $p_R$ is either $-1$ or an odd index with $w_{p_R} = 1$, we always have $q_L \ne p_R$. Moreover, under conjugation $\conj{w}$ of an odd-length word $w$, the map $j \mapsto L - 1 - j$ \emph{preserves} index parity (as $L - 1$ is even), exchanging odd $0$-bits with odd $1$-bits; hence
+\begin{equation}
+\label{eq:qL_pR_conj}
+q_L(\conj{w}) \;=\; L - 1 - p_R(w), \qquad p_R(\conj{w}) \;=\; L - 1 - q_L(w).
+\end{equation}
+Every word with $L \ge 5$, $w \ne 0^{L-1}1$, and $w \ne 01^{L-1}$ falls into one of four exhaustive cases:
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt]
+  \item[\textbf{Case B0:}] $p_R = -1$ (every odd index $< L$ has bit $0$, so $q_L = 1$).
+  \item[\textbf{Case B0':}] $q_L = L$ (every odd index $< L$ has bit $1$, so $p_R = L - 2$).
+  \item[\textbf{Case A:}] $1 \le q_L < p_R \le L - 2$.
+  \item[\textbf{Case B1:}] $1 \le p_R < q_L \le L - 2$.
+\end{enumerate}
+We prove that in each case there is an explicit interior index $s \in \{1, \dots, L - 2\}$ with $\Phi(w^{(s)}) = 0$.
+
+\subsection{Case B0 (\texorpdfstring{$p_R = -1$}{p\_R = -1}) and Case B0' (\texorpdfstring{$q_L = L$}{q\_L = L})}
+\label{subsec:case_b0}
+
+\begin{lemma}[Case B0 and Mirror Case B0']
+\label{lem:case_b0}
+Let $w$ be a valid boundary word of odd length $L \ge 5$ with $w \ne 0^{L-1} 1$ and $w \ne 0 1^{L-1}$.
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item If $p_R = -1$, then $\Phi(w^{(L-2)}) = 0$.
+  \item If $q_L = L$, then $\Phi(w^{(1)}) = 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), assume $p_R = -1$, so $w_j = 0$ for every odd $j < L$ (in particular $w_1 = 0$ and $w_{L-2} = 0$). Since $w \ne 0^{L-1} 1$, $w_0 = 0$, and every odd index has bit $0$, there exists at least one even index $j \in [2, L - 3]$ with $w_j = 1$; let $j_{\max}$ be the largest such even index. Set $w' := w^{(L-2)}$ of even length $L - 1$. By~\eqref{eq:delat_shift}:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item $w'_i = w_i$ for all $0 \le i \le L - 3$, and $w'_{L-2} = w_{L-1} = 1$.
+  \item Since $w'_1 = w_1 = 0$, we have $q^*(w') = 1$.
+  \item The even indices of $w'$ are $\{0, 2, \dots, L - 3\}$ (all strictly below $L - 2$), so $p^*(w') = j_{\max} \ge 2$.
+  \item Since $\min(p^*(w'), q^*(w')) = 1$, the only even index below $1$ is $0$ with $w'_0 = 0$, giving $z_L(w') = 1$.
+  \item Since $q^*(w') = 1 < 2 \le p^*(w')$, Lemma~\ref{lem:k_closed} gives $k(w') = 0$.
+  \item For every odd index $i$ with $p^*(w') < i < L - 2$, we have $w'_i = w_i = 0$ (since $p_R = -1$), whereas the final odd index $L - 2$ has $w'_{L-2} = 1$. Thus $o_R(w') = 1$.
+\end{itemize}
+Hence $\Phi(w') = (1 + 1 + 0) \bmod 2 = 0$.
+
+For~(2), if $q_L(w) = L$, then $p_R(\conj{w}) = -1$ by~\eqref{eq:qL_pR_conj} and $\conj{w} \ne 0^{L-1}1$. Applying~(1) to $\conj{w}$ and using Lemma~\ref{lem:conj_symm} gives $\Phi(w^{(1)}) = \Phi(\conj{w^{(1)}}) = \Phi((\conj{w})^{(L-2)}) = 0$.
+\end{proof}
+
+\subsection{Case A (\texorpdfstring{$1 \le q_L < p_R \le L - 2$}{1 <= q\_L < p\_R <= L - 2})}
+\label{subsec:case_a}
+
+\begin{lemma}[Case A]
+\label{lem:case_a}
+Let $w$ be a valid boundary word of odd length $L \ge 5$ with $1 \le q_L < p_R \le L - 2$. Then at least one of $w^{(q_L + 1)}$, $w^{(L - 2)}$, or $w^{(1)}$ satisfies $\Phi = 0$.
+\end{lemma}
+
+\begin{proof}
+Define the two boundary counts
+\[
+A \;:=\; \#\{\, \text{even } j < q_L : w_j = 0 \,\}, \qquad
+B \;:=\; \#\{\, \text{even } j > p_R : w_j = 1 \,\}.
+\]
+Because $0 < q_L$ is even with $w_0 = 0$, we have $A \ge 1$; because $L - 1 > p_R$ is even with $w_{L-1} = 1$, we have $B \ge 1$. Moreover, since $q_L$ and $p_R$ are both odd with $q_L < p_R$, we have $q_L + 1 < p_R \le L - 2$, so $s := q_L + 1$ is an interior index.
+
+\medskip
+\noindent\textbf{Subcase A1 ($A + B$ is even):} Consider $w' := w^{(q_L + 1)}$ of even length $L - 1$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item For every index $i < q_L + 1$, $w'_i = w_i$. Hence the first odd $0$-bit of $w'$ is $q^*(w') = q_L$ (as $w'_i = w_i = 1$ for all odd $i < q_L$, and $w'_{q_L} = w_{q_L} = 0$).
+  \item For every index $i \ge q_L + 1$, $w'_i = w_{i+1}$. In particular, at the even index $p_R - 1 \ge q_L + 1$, we have $w'_{p_R - 1} = w_{p_R} = 1$, whereas every even index $i > p_R - 1$ corresponds to an odd index $i + 1 > p_R$ of $w$, which has $w_{i+1} = 0$ by maximality of $p_R$. Therefore $p^*(w') = p_R - 1 > q_L = q^*(w')$.
+  \item Because $q^*(w') < p^*(w')$, we have $k(w') = 0$ by Lemma~\ref{lem:k_closed}.
+  \item Since $\min(p^*(w'), q^*(w')) = q_L < q_L + 1$, $w'$ agrees with $w$ on $[0, q_L)$, so $z_L(w') = A$.
+  \item Since $\max(p^*(w'), q^*(w')) = p_R - 1 \ge q_L + 1$, the odd indices $i \in (p_R - 1, L - 1)$ of $w'$ map bijectively via $i \mapsto i + 1$ to the even indices $j \in (p_R, L)$ of $w$ with $w'_i = w_{i+1}$, giving $o_R(w') = B$.
+\end{itemize}
+Therefore $\Phi(w^{(q_L + 1)}) = (A + B + 0) \bmod 2 = 0$.
+
+\medskip
+\noindent\textbf{Subcase A2 ($A + B$ is odd):} Then either $B$ is even (and $A$ is odd) or $A$ is even (and $B$ is odd).
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item Suppose $B$ is even and $A$ is odd. Since $B \ge 1$ is even, we have $B \ge 2$. Because $L - 1$ contributes only $1$ to $B$, there exists at least one even index $j \in (p_R, L - 1)$ with $w_j = 1$; let $j_{\max}$ be the largest such even index (so $p_R < j_{\max} \le L - 3$). Consider $w' := w^{(L - 2)}$ of even length $L - 1$. For all $0 \le i \le L - 3$, $w'_i = w_i$, and $w'_{L-2} = w_{L-1} = 1$. Since $q_L < p_R < j_{\max} \le L - 3$, we have $q_L \le L - 6 < L - 2$, so $q^*(w') = q_L$. Every even index of $w'$ lies in $[0, L - 3]$, so $p^*(w') = j_{\max} > p_R > q_L = q^*(w')$. Hence $k(w') = 0$, $z_L(w') = A$ (as $w'$ agrees with $w$ below $q_L$), and for every odd index $i \in (j_{\max}, L - 2)$ we have $i > p_R$ and therefore $w'_i = w_i = 0$ by maximality of $p_R$, leaving only $w'_{L-2} = 1$ in $o_R(w')$. Thus $o_R(w') = 1$ and $\Phi(w^{(L-2)}) = (A + 1 + 0) \bmod 2 = 0$.
+  \item Suppose $A$ is even and $B$ is odd. Under conjugation $\conj{w}$,~\eqref{eq:qL_pR_conj} gives $1 \le q_L(\conj{w}) < p_R(\conj{w}) \le L - 2$ while swapping the boundary counts $A(\conj{w}) = B(w)$ (odd) and $B(\conj{w}) = A(w)$ (even). Applying the previous bullet to $\conj{w}$ yields $\Phi((\conj{w})^{(L-2)}) = 0$, so $\Phi(w^{(1)}) = 0$ by Lemma~\ref{lem:conj_symm}.\qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Case B1 (\texorpdfstring{$1 \le p_R < q_L \le L - 2$}{1 <= p\_R < q\_L <= L - 2})}
+\label{subsec:case_b1}
+
+Assume $1 \le p_R < q_L \le L - 2$. By~\eqref{eq:qL_def} and~\eqref{eq:pR_def}, every odd index $< q_L$ has bit $1$, and every odd index $> p_R$ has bit $0$. No odd index can lie strictly between $p_R$ and $q_L$ (it would have to be both $1$ and $0$); hence
+\[
+q_L \;=\; p_R + 2.
+\]
+Define the unique even midpoint
+\begin{equation}
+\label{eq:m_midpoint}
+m \;:=\; p_R + 1 \;=\; q_L - 1, \qquad 2 \le m \le L - 3 \quad (m \text{ even}).
+\end{equation}
+Then $w$ has the exact odd-index profile
+\begin{equation}
+\label{eq:b1_odd_profile}
+w_j = 1 \quad \text{for all odd } j < m, \qquad\text{and}\qquad w_j = 0 \quad \text{for all odd } j > m.
+\end{equation}
+Under conjugation $\conj{w}$, the even midpoint transforms to $m' := L - 1 - m$ with $\conj{w}_{m'} = 1 - w_m$. Hence, by Lemma~\ref{lem:conj_symm}, we may assume without loss of generality that
+\begin{equation}
+\label{eq:b1_wlog}
+w_m = 1.
+\end{equation}
+Define the even-index boundary counts on either side of $m$:
+\[
+A \;:=\; \#\{\, \text{even } j < m : w_j = 0 \,\} \ge 1, \qquad
+B \;:=\; \#\{\, \text{even } j > m : w_j = 1 \,\} \ge 1
+\]
+(where $A \ge 1$ since $w_0 = 0$, and $B \ge 1$ since $w_{L-1} = 1$). We split into three exhaustive subcases according to $(A, B)$:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Subcase B1a ($A \ge 2$):} one of two deletions $w^{(m)}$ or $w^{(e_0)}$ has $\Phi = 0$;
+  \item \textbf{Subcase B1b ($A = 1$ and $B \ge 2$):} $w^{(L-2)}$ has $\Phi = 0$;
+  \item \textbf{Subcase B1c ($A = 1$ and $B = 1$):} $w^{(m)}$ has $\Phi = 0$.
+\end{itemize}
+
+\begin{lemma}[Case B1 with $w_m = 1$]
+\label{lem:case_b1}
+Let $w$ be a valid boundary word of odd length $L \ge 5$, and let $m \in [2, L - 3]$ be even such that~\eqref{eq:b1_odd_profile} and~\eqref{eq:b1_wlog} hold. Then there exists an interior index $s \in \{1, \dots, L - 2\}$ with $\Phi(w^{(s)}) = 0$.
+\end{lemma}
+
+\begin{proof}
+We analyze the three subcases in turn.
+
+\medskip
+\noindent\textbf{Subcase B1a ($A \ge 2$).}
+Since $A \ge 2$ and $w_0 = 0$, there exists an even index $j \in [2, m - 2]$ with $w_j = 0$. Let
+\[
+e_0 \;:=\; \max\{\, \text{even } j < m : w_j = 0 \,\}, \qquad 2 \le e_0 \le m - 2 \quad (e_0 \text{ even}).
+\]
+By maximality of $e_0$, every even index in $(e_0, m)$ has bit $1$; by~\eqref{eq:b1_odd_profile}, every odd index in $(e_0, m)$ has bit $1$; and by~\eqref{eq:b1_wlog}, $w_m = 1$. Therefore,
+\[
+w_{e_0} = 0, \qquad\text{and}\qquad w_j = 1 \quad \text{for every } j \in \{e_0 + 1, e_0 + 2, \dots, m\}.
+\]
+Compare the two interior deletions $u := w^{(m)}$ and $v := w^{(e_0)}$ (both of even length $L - 1$). On $[0, e_0)$ both equal $w$; on $[m, L - 1)$ both equal $i \mapsto w_{i+1}$; on $(e_0, m - 1]$ both are identically $1$; and at index $e_0$ alone they differ:
+\begin{equation}
+\label{eq:b1a_point_diff}
+u_{e_0} = w_{e_0} = 0, \qquad v_{e_0} = w_{e_0 + 1} = 1, \qquad\text{and}\qquad u_i = v_i \quad \forall\, i \ne e_0.
+\end{equation}
+Furthermore, for every even index $i \ge m$ of $u$ or $v$, $i + 1 > m$ is odd in $w$, so~\eqref{eq:b1_odd_profile} gives
+\begin{equation}
+\label{eq:b1a_even_zero}
+u_i = v_i = w_{i+1} = 0 \qquad \text{for every even } i \in [m, L - 1).
+\end{equation}
+And for every odd index $i < m$, we have $i \ne e_0$ (as $e_0$ is even), so $u_i = v_i = w_i = 1$ by~\eqref{eq:b1_odd_profile}. Thus $u$ and $v$ agree at \emph{every} odd index, yielding
+\[
+q^* \;:=\; q^*(u) \;=\; q^*(v) \;\ge\; m + 1.
+\]
+We now show that $\Phi(u) + \Phi(v) \equiv 1 \pmod{2}$, whence one of $u$ or $v$ has $\Phi = 0$.
+
+\begin{itemize}[leftmargin=1.8em,itemsep=3pt]
+  \item \emph{Case $e_0 \le m - 4$:} Then the even index $m - 2$ satisfies $e_0 < m - 2 < m$, so $u_{m-2} = v_{m-2} = 1$. Combined with~\eqref{eq:b1a_even_zero}, this gives $p^*(u) = p^*(v) = m - 2 < m + 1 \le q^*$. Consequently $k(u) = k(v)$ and $o_R(u) = o_R(v)$ (since $u$ and $v$ agree on all odd indices). On the left, $\min(p^*, q^*) = m - 2 > e_0$, and $u$ and $v$ agree at every even index $< m - 2$ except $e_0$, where $u_{e_0} = 0$ and $v_{e_0} = 1$. Hence $z_L(u) = z_L(v) + 1$, giving $\Phi(u) \equiv \Phi(v) + 1 \pmod{2}$.
+
+  \item \emph{Case $e_0 = m - 2$:} By~\eqref{eq:b1a_point_diff} and~\eqref{eq:b1a_even_zero}, $v_{m-2} = 1$ and all even indices $\ge m$ are $0$, so $p^*(v) = m - 2$. In $u$, however, $u_{m-2} = 0$ and all even indices $\ge m$ are $0$, so $p_1 := p^*(u) < m - 2 < m + 1 \le q^*$. Note that $\max(p_1, q^*) = q^* = \max(m - 2, q^*)$, and since $u$ and $v$ agree at all odd indices, $o_R(u) = o_R(v)$.
+
+  Let $d := \frac{m}{2} - \left\lfloor \frac{p_1 + 2}{2} \right\rfloor \ge 1$ be the number of even indices in $(p_1, m - 2]$. Since $q^* \ge m + 1$ (so $\lfloor q^*/2 \rfloor \ge m/2 > \lfloor (p_1 + 2)/2 \rfloor$), Lemma~\ref{lem:k_closed} gives
+  \[
+  k(u) - k(v) \;=\; \left(\left\lfloor \frac{q^*}{2} \right\rfloor - \left\lfloor \frac{p_1 + 2}{2} \right\rfloor\right) - \left(\left\lfloor \frac{q^*}{2} \right\rfloor - \frac{m}{2}\right) \;=\; d.
+  \]
+  We compare $z_L(v)$ and $z_L(u)$, noting $\min(p^*(v), q^*) = m - 2$ and $\min(p_1, q^*) = p_1$. We consider the two possibilities for $p_1$:
+  \begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+    \item If $p_1 = -1$: then $z_L(u) = 0$, $d = m/2$, and every even index $i < m - 2$ has $u_i = 0$ (by definition of $p^*(u) = -1$), hence $v_i = u_i = 0$ as well (since $i < m - 2 = e_0$). There are $(m - 2)/2 = d - 1$ even indices in $[0, m - 2)$, so $z_L(v) = d - 1 = z_L(u) + (d - 1)$.
+    \item If $p_1 \ge 2$ (even; note $p_1 \ne 0$ since $u_0 = 0$): then $d = m/2 - (p_1 + 2)/2 = (m - 2 - p_1)/2$. On $[0, p_1)$, $v$ and $u$ coincide, contributing $z_L(u)$ even zeros to $z_L(v)$. At $i = p_1$, we have $v_{p_1} = u_{p_1} = 1$ (contributes $0$). On $[p_1 + 2, m - 2)$, every even index $i$ has $v_i = u_i = 0$ by maximality of $p_1 = p^*(u)$, contributing $\bigl((m - 2) - (p_1 + 2)\bigr)/2 = (m - 4 - p_1)/2 = d - 1$ even zeros (the interval is empty when $p_1 = m - 4$, where $d = 1$). Thus again $z_L(v) = z_L(u) + (d - 1)$.
+  \end{itemize}
+  In both subcases, $z_L(v) = z_L(u) + (d - 1)$, $k(u) = k(v) + d$, and $o_R(u) = o_R(v)$, so
+  \[
+  z_L(u) + o_R(u) + k(u) \;=\; z_L(v) + o_R(v) + k(v) + 1,
+  \]
+  giving $\Phi(u) \equiv \Phi(v) + 1 \pmod{2}$.
+\end{itemize}
+Therefore, in Subcase B1a, at least one of $w^{(m)}$ or $w^{(e_0)}$ satisfies $\Phi = 0$.
+
+\medskip
+\noindent\textbf{Subcase B1b ($A = 1$ and $B \ge 2$).}
+Since $B \ge 2$ and $w_{L-1} = 1$, there exists an even index $j \in (m, L - 1)$ with $w_j = 1$; let $j_{\max}$ be the largest such even index, so $m + 2 \le j_{\max} \le L - 3$. Consider $w' := w^{(L - 2)}$ of even length $L - 1$. Then $w'_i = w_i$ for all $0 \le i \le L - 3$ and $w'_{L-2} = w_{L-1} = 1$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item By~\eqref{eq:b1_odd_profile}, $w'_i = w_i = 1$ for all odd $i < m$, and $w'_{m+1} = w_{m+1} = 0$ (as $m + 1 \le L - 4 < L - 2$). Hence $q^*(w') = m + 1$.
+  \item Because every even index of $w'$ lies in $[0, L - 3]$, $p^*(w') = j_{\max} \ge m + 2 > m + 1 = q^*(w')$.
+  \item Thus $k(w') = 0$ by Lemma~\ref{lem:k_closed}.
+  \item For even $i < \min(p^*(w'), q^*(w')) = m + 1$, the indices are the even $i < m$ plus $i = m$. Since $A = 1$ and $w'_m = w_m = 1$, we have $z_L(w') = A = 1$.
+  \item For odd $i \in (j_{\max}, L - 2)$, we have $i > m$ and hence $w'_i = w_i = 0$ by~\eqref{eq:b1_odd_profile}, while $w'_{L-2} = 1$; hence $o_R(w') = 1$.
+\end{itemize}
+Consequently $\Phi(w^{(L-2)}) = (1 + 1 + 0) \bmod 2 = 0$.
+
+\medskip
+\noindent\textbf{Subcase B1c ($A = 1$ and $B = 1$).}
+Since $A = 1$ ($w_0 = 0$ is the only even $0$-bit below $m$), $B = 1$ ($w_{L-1} = 1$ is the only even $1$-bit above $m$), $w_m = 1$, and~\eqref{eq:b1_odd_profile} fixes every odd index, the word $w$ is uniquely determined as
+\[
+w \;=\; 0\, 1^{m}\, 0^{L - 2 - m}\, 1 \qquad (m \ge 2 \text{ even},\; L \ge m + 3 \text{ odd}).
+\]
+Delete index $s = m$ to obtain
+\[
+w^{(m)} \;=\; 0\, 1^{m - 1}\, 0^{L - 2 - m}\, 1
+\]
+of even length $L' = L - 1 \ge m + 2$. Evaluating $p^*, q^*, z_L, o_R, k$ directly across the four boundary regimes $(m = 2 \text{ vs.\ } m \ge 4) \times (L = m + 3 \text{ vs.\ } L \ge m + 5)$ yields Table~\ref{tab:case_b1c}: in all four cells, $\Phi(w^{(m)}) = 0$.
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Exact evaluation of $\Phi(w^{(m)}) = 0$ in Subcase B1c ($A = B = 1$), where $w^{(m)} = 0\,1^{m-1}\,0^{L-2-m}\,1$ has even length $L' = L - 1$. In every cell, $z_L + o_R + k$ is even.}
+\label{tab:case_b1c}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Regime} & $w^{(m)}$ & $p^*(w^{(m)})$ & $q^*(w^{(m)})$ & $z_L$ & $o_R$ & $k$ & $\Phi$ \\
+\midrule
+$m = 2,\; L = 5$ & $0101$ & $-1$ & $4$ & $0$ & $0$ & $2$ & $0$ \\
+$m = 2,\; L \ge 7$ & $010^{L-4}1$ & $-1$ & $3$ & $0$ & $1$ & $1$ & $0$ \\
+$m \ge 4,\; L = m + 3$ & $01^{m-1}01$ & $m - 2$ & $m + 2$ & $1$ & $0$ & $1$ & $0$ \\
+$m \ge 4,\; L \ge m + 5$ & $01^{m-1}0^{L-2-m}1$ & $m - 2$ & $m + 1$ & $1$ & $1$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Proposition~\ref{prop:odd_complete}]
+If $w = 0^{L-1} 1$ or $w = 0 1^{L-1}$, then $\delTop(w) = \eps$ or $\delLeft(w) = \eps$, respectively, and $\IsPStar(\eps)$ holds. Otherwise $L \ge 5$, and $(q_L, p_R)$ falls into Case~B0, Case~B0', Case~A, or Case~B1. Cases~B0 and~B0' are settled by Lemma~\ref{lem:case_b0}; Case~A is settled by Lemma~\ref{lem:case_a}. In Case~B1, if $w_m = 1$, then Lemma~\ref{lem:case_b1} produces an interior index $s$ with $\Phi(w^{(s)}) = 0$. If $w_m = 0$, then $\conj{w}$ satisfies Case~B1 with $\conj{w}_{L-1-m} = 1$, so Lemma~\ref{lem:case_b1} provides an interior index $s'$ with $\Phi((\conj{w})^{(s')}) = 0$, and Lemma~\ref{lem:conj_symm} yields $\Phi(w^{(L-1-s')}) = 0$.
+\end{proof}
+
+\section{Main Proofs, Published Families, Complexity, and Examples}
+\label{sec:corollaries}
+
+\subsection{Proofs of Theorems~\ref{thm:main_char} and~\ref{thm:even_rank}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main_char}]
+Let $\mathcal{S} := \{\lambda : \IsPStar(w(\lambda))\}$. By Lemma~\ref{lem:abstract_char}, it suffices to verify stability and completeness for $\mathcal{S}$.
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Stability:} If $\lambda \in \mathcal{S}$ and $\lambda \to \mu$, then $w(\lambda) \rightsquigarrow w(\mu)$ by Proposition~\ref{prop:word_bridge}(1), so $\IsPStar(w(\mu))$ is false by Proposition~\ref{prop:even_stability}, i.e., $\mu \notin \mathcal{S}$.
+  \item \emph{Completeness:} If $\lambda \notin \mathcal{S}$, then $w(\lambda) \ne \eps$ (as $\IsPStar(\eps)$ holds). Either $|w(\lambda)|$ is even with $\Phi(w(\lambda)) = 1$ (so Proposition~\ref{prop:even_complete} gives $w'$ with $w(\lambda) \rightsquigarrow w'$ and $\IsPStar(w')$), or $|w(\lambda)|$ is odd (so Proposition~\ref{prop:odd_complete} gives $w'$ with $w(\lambda) \rightsquigarrow w'$ and $\IsPStar(w')$). By Proposition~\ref{prop:word_bridge}(2), there exists $\mu$ with $\lambda \to \mu$ and $w(\mu) = w'$, whence $\mu \in \mathcal{S}$.
+\end{itemize}
+Therefore $\cP = \mathcal{S}$ and $\cN = \mathcal{S}^c$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:even_rank}]
+If $\lambda \in \cP$, then $\IsPStar(w(\lambda))$ holds by Theorem~\ref{thm:main_char}, so $|w(\lambda)| = r + \lambda_1$ is even (including $|w(\emptyset)| = 0$). By~\eqref{eq:rank_parity}, $\rank(\lambda) = \lambda_1 - r \equiv r + \lambda_1 \equiv 0 \pmod{2}$.
+\end{proof}
+
+\subsection{Recovery of Published Families (Proof of Corollary~\ref{cor:families})}
+
+\begin{proof}[Proof of Corollary~\ref{cor:families}]
+We apply Theorem~\ref{thm:main_char} directly to the boundary word of each family.
+\begin{enumerate}[leftmargin=1.8em,itemsep=3pt]
+  \item \emph{Rectangles $(b^a)$ ($a, b \ge 1$):} Here $w = 0^b 1^a$ of length $L = a + b$. If $a + b$ is odd, $\IsPStar(w)$ is false. If $a + b$ is even and $a = 1$ or $b = 1$, then $w$ is an extremal even hook ($0^{L-1}1$ or $01^{L-1}$), so $\Phi(w) = 1$ by Lemma~\ref{lem:extremal_hooks}. If $a \ge 2$, $b \ge 2$, and $a + b$ is even, then $w_1 = 0$ gives $q^* = 1$ and $w_{L-2} = 1$ gives $p^* = L - 2 \ge 2 > q^*$; hence $k = 0$, $z_L = 1$ (only $i = 0$), and $o_R = 1$ (only $i = L - 1$), giving $\Phi(w) = 0$.
+
+  \item \emph{Staircases $(k, k-1, \dots, 1)$ ($k \ge 1$):} Here $w = (01)^k$ of even length $L = 2k$. Every even index has bit $0$ and every odd index has bit $1$, so $p^* = -1$, $q^* = 2k$, $z_L = o_R = 0$, and $k(w) = \max(0, k - 0) = k$. Thus $\Phi(w) = k \bmod 2$, which vanishes if and only if $k$ is even.
+
+  \item \emph{Two-part partitions $(a, b)$ ($a \ge b \ge 1$):} Here $r = 2$, $\lambda_1 = a$, and $L = a + 2$. If $a$ is odd, $L$ is odd and $\lambda \in \cN$. Assume $a \ge 2$ is even. If $b = a$, $(a,a)$ is a $2 \times a$ rectangle with $2 + a$ even, hence in $\cP$ by~(1). If $b < a$, then $w = 0^b 1 0^{a-b} 1$ has $1$-bits solely at indices $b$ and $a + 1 = L - 1$.
+  \begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+    \item If $b$ is even ($2 \le b \le a - 2$): $w_1 = 0$ gives $q^* = 1$, $p^* = b \ge 2 > q^*$, $k = 0$, $z_L = 1$ ($i = 0$), $o_R = 1$ ($i = L - 1$), so $\Phi(w) = 0$.
+    \item If $b = 1$: $p^* = -1$ and $z_L = 0$. When $a = 2$ ($w = 0101$), $q^* = 4$, $o_R = 0$, $k = 2 \implies \Phi = 0$; when $a \ge 4$, $w_3 = 0$ gives $q^* = 3$, $o_R = 1$ ($i = L - 1$), $k = 1 \implies \Phi = 0$.
+    \item If $b \ge 3$ is odd: $p^* = -1$, $w_1 = 0$ gives $q^* = 1$, $z_L = 0$, $k = 0$, and the odd $1$-bits in $(1, L)$ are precisely $b$ and $L - 1$, giving $o_R = 2$ and $\Phi(w) = 0$.
+  \end{itemize}
+  In all cases with $a$ even, $\Phi(w) = 0$.\qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Algorithmic Complexity (Proof of Corollary~\ref{cor:complexity})}
+
+\begin{proof}[Proof of Corollary~\ref{cor:complexity}]
+For~(1), given $w \in \{0,1\}^L$ with $L = r + \lambda_1$, first check $L = 0$ (return $\cP$) and $L \bmod 2 = 1$ (return $\cN$). For even $L \ge 2$, a single forward pass computes $q^*(w)$ and $p^*(w)$ in $O(L)$ time and $O(1)$ auxiliary integer registers; a second pass counts $z_L(w)$ and $o_R(w)$ in $O(L)$ time and $O(1)$ registers; finally $k(w)$ and $\Phi(w)$ are evaluated in $O(1)$ time via~\eqref{eq:k_closed} and~\eqref{eq:phi_def}.
+
+For~(2), suppose $\lambda$ is given in compact part-multiplicity form $\{(a_1, m_1), \dots, (a_d, m_d)\}$ with $1 \le a_1 < \dots < a_d = \lambda_1$ and $m_j \ge 1$. Putting $a_0 := 0$, the boundary word~\eqref{eq:to_word} decomposes into exactly $2d$ alternating nonempty maximal runs:
+\[
+w(\lambda) \;=\; 0^{a_1 - a_0}\, 1^{m_1}\, 0^{a_2 - a_1}\, 1^{m_2}\, \cdots\, 0^{a_d - a_{d-1}}\, 1^{m_d}.
+\]
+Let the $t$-th run ($1 \le t \le 2d$) have bit value $b_t \in \{0,1\}$ and half-open index interval $[\ell_t, r_t)$, computed in $O(d)$ additions via prefix sums of run lengths, with $L = r_{2d} = r + \lambda_1$. If $L$ is odd, return $\cN$. Otherwise:
+\begin{itemize}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Computing $q^*(w)$ in $O(d)$ operations:} Scan the $d$ zero-runs $[\ell_t, r_t)$ from left to right. A run $[\ell_t, r_t)$ contains an odd index if and only if either $\ell_t$ is odd (smallest odd index $\ell_t$) or $\ell_t$ is even and $\ell_t + 1 < r_t$ (smallest odd index $\ell_t + 1$). The first qualifying zero-run gives $q^*(w)$; if none qualifies, $q^*(w) = L$.
+  \item \emph{Computing $p^*(w)$ in $O(d)$ operations:} Scan the $d$ one-runs $[\ell_t, r_t)$ from right to left. A run $[\ell_t, r_t)$ contains an even index if and only if either $r_t - 1$ is even (largest even index $r_t - 1$) or $r_t - 1$ is odd and $r_t - 2 \ge \ell_t$ (largest even index $r_t - 2$). The first qualifying one-run gives $p^*(w)$; if none qualifies, $p^*(w) = -1$.
+  \item \emph{Computing $z_L(w)$ and $o_R(w)$ in $O(d)$ operations:} For any integers $0 \le u \le v$, the number of even integers in $[u, v)$ is $\lfloor (v + 1)/2 \rfloor - \lfloor (u + 1)/2 \rfloor$, and the number of odd integers in $[u, v)$ is $\lfloor v/2 \rfloor - \lfloor u/2 \rfloor$. Intersecting each zero-run with $[0, \min(p^*(w), q^*(w)))$ and summing the even-index counts evaluates $z_L(w)$ in $O(d)$ operations; intersecting each one-run with $[\max(p^*(w), q^*(w)) + 1, L)$ and summing the odd-index counts evaluates $o_R(w)$ in $O(d)$ operations.
+\end{itemize}
+Evaluating $k(w)$ via~\eqref{eq:k_closed} and $\Phi(w)$ via~\eqref{eq:phi_def} takes $O(1)$ additional operations. Every intermediate integer lies in $[-1, r + \lambda_1]$, so the total work is $O(d)$ arithmetic operations, strongly polynomial in the compact binary input size.
+\end{proof}
+
+\subsection{Worked Examples}
+\label{subsec:examples}
+
+Table~\ref{tab:examples} illustrates the computation of $\Phi(w(\lambda))$ across representative partitions, including both $\cP$-positions and even-rank $\cN$-positions (showing that even Dyson rank is necessary but not sufficient for a partition to be a $\cP$-position).
+
+\begin{table}[t]
+\centering
+\caption{Worked evaluations of Theorem~\ref{thm:main_char} on representative partitions $\lambda$ with signed Dyson rank $\rank(\lambda) = \lambda_1 - r$, boundary word $w(\lambda)$ of length $L = r + \lambda_1$, parameters $(p^*, q^*, z_L, o_R, k)$, parity $\Phi$, and CRIM outcome.}
+\label{tab:examples}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l r l r r r r r r c c@{}}
+\toprule
+$\lambda$ & $\rank(\lambda)$ & $w(\lambda)$ & $L$ & $p^*$ & $q^*$ & $z_L$ & $o_R$ & $k$ & $\Phi$ & Outcome \\
+\midrule
+$\emptyset$ & $0$ & $\eps$ & $0$ & --- & --- & --- & --- & --- & --- & $\cP$ \\
+$(1)$ & $0$ & $01$ & $2$ & $-1$ & $2$ & $0$ & $0$ & $1$ & $1$ & $\cN$ \\
+$(3)$ & $2$ & $0001$ & $4$ & $-1$ & $1$ & $0$ & $1$ & $0$ & $1$ & $\cN$ \\
+$(2,1)$ & $0$ & $0101$ & $4$ & $-1$ & $4$ & $0$ & $0$ & $2$ & $0$ & $\cP$ \\
+$(2,2)$ & $0$ & $0011$ & $4$ & $2$ & $1$ & $1$ & $1$ & $0$ & $0$ & $\cP$ \\
+$(3,2)$ & $1$ & $00101$ & $5$ & --- & --- & --- & --- & --- & --- & $\cN$ \\
+$(3,2,1)$ & $0$ & $010101$ & $6$ & $-1$ & $6$ & $0$ & $0$ & $3$ & $1$ & $\cN$ \\
+$(4,2)$ & $2$ & $001001$ & $6$ & $2$ & $1$ & $1$ & $1$ & $0$ & $0$ & $\cP$ \\
+$(4,3,2,1)$ & $0$ & $01010101$ & $8$ & $-1$ & $8$ & $0$ & $0$ & $4$ & $0$ & $\cP$ \\
+$(4,2,2,1)$ & $0$ & $01011001$ & $8$ & $4$ & $5$ & $2$ & $1$ & $0$ & $1$ & $\cN$ \\
+$(5,3,1)$ & $2$ & $01001001$ & $8$ & $4$ & $3$ & $2$ & $1$ & $0$ & $1$ & $\cN$ \\
+$(4,4,2,2)$ & $0$ & $00110011$ & $8$ & $6$ & $1$ & $1$ & $1$ & $0$ & $0$ & $\cP$ \\
+$(3,2,2,1)$ & $-1$ & $0101101$ & $7$ & --- & --- & --- & --- & --- & --- & $\cN$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Standalone Lean~4.36.0 Verification, Empirical Checks, and Open Problems}
+\label{sec:lean}
+
+\subsection{Standalone Lean~4.36.0 Formalization}
+\label{subsec:lean_formal}
+
+Because the odd-length case analysis in Section~\ref{sec:odd} and the boundary-word move bijection in Section~\ref{sec:words} involve subtle index-parity shifts and edge cases, we formalized the entire proof from first principles in standalone Lean~4.36.0~\cite{demoura2021lean4}. The complete development resides in a single self-contained file \code{CrimEvenRank.lean} ($3{,}013$ lines of code, $114$ theorems, $30$ definitions/abbreviations, and $2$ mutual inductive predicates) using only Lean's built-in \code{Init} library, with zero Mathlib dependency, zero \code{sorry}, zero \code{admit}, zero custom \code{axiom}, zero \code{native\_decide}, and zero \code{unsafe} or \code{partial} declarations. Under \code{lean -DwarningAsError=true CrimEvenRank.lean}, the entire proof compiles cleanly in approximately $17.5$\,s with zero warnings, and \code{\#print axioms} confirms that all four exported main theorems depend strictly on Lean's three standard axioms \code{[propext, Classical.choice, Quot.sound]}.
+
+Two encoding conventions in \code{CrimEvenRank.lean} merit explicit remark:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \emph{Rank sign convention:} Throughout this paper we follow Dyson's~\cite{dyson1944some} signed convention $\rank(\lambda) = \lambda_1 - r \in \Z$. In \code{CrimEvenRank.lean}, the formalization works over \code{Nat} and defines \code{rank m : Nat} as the unsigned magnitude $|r - \lambda_1|$. Because $|\lambda_1 - r| \equiv \lambda_1 - r \equiv r + \lambda_1 \pmod{2}$, evenness of the signed rank and evenness of the unsigned rank are logically identical.
+  \item \emph{Multiset invariance:} Partitions are represented as unordered lists \code{Position := List Nat} satisfying \code{ValidPos m} (meaning $\forall a \in m,\; 0 < a$). Because \code{maxPart}, \code{rank}, \code{toWord}, \code{IsMove}, and \code{IsPPosition} depend solely on part multiplicities and \code{maxPart}, this models \code{Multiset Nat} faithfully up to list permutation. Similarly, Lean's \code{Nat}-valued helper \code{pStar1 w := p*(w) + 1} stores $-1$ as $0$, and \code{kVal w := qStar w / 2 - (pStar1 w + 1) / 2} implements~\eqref{eq:k_closed} via Lean's truncating natural-number subtraction. Note that the specification functions \code{toWord} and \code{countRange} are written for proof clarity on linked \code{List Bool} rather than imperative array complexity; Corollary~\ref{cor:complexity} governs the algorithmic implementation.
+\end{enumerate}
+
+Table~\ref{tab:lean} maps the key formally verified declarations in \code{CrimEvenRank.lean} to the results proved in this manuscript.
+
+\begin{table}[t]
+\centering
+\caption{Standalone Lean~4.36.0 kernel-verified declarations in \code{CrimEvenRank.lean} ($3{,}013$ LOC, $114$ theorems, \code{Init} only, zero Mathlib, zero \code{sorry}, zero \code{native\_decide}, axioms strictly \code{[propext, Classical.choice, Quot.sound]}).}
+\label{tab:lean}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.8cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Lean Declaration} & \textbf{Paper Result \& Scope} \\
+\midrule
+\code{crim\_characterization\_of\_invariant} & Lemma~\ref{lem:abstract_char}: abstract stability + completeness $\implies \cP/\cN$ characterization by strong induction on \code{m.sum}. \\[3pt]
+\code{isMove\_to\_wordMove}, \code{wordMove\_to\_isMove} & Proposition~\ref{prop:word_bridge}: exact bijection between CRIM row/column moves and word-level moves (\code{delTopRow}, \code{delLeftCol}, \code{delAt}). \\[3pt]
+\code{phi\_conjWord}, \code{isPStar\_conjWord} & Lemma~\ref{lem:conj_symm}: Young-diagram conjugation invariance $\Phi(\conj{w}) = \Phi(w)$ and move equivariance. \\[3pt]
+\code{phi\_allZero\_lastOne} & Lemma~\ref{lem:extremal_hooks}: $\Phi(0^{L-1}1) = 1$ for all even $L \ge 2$. \\[3pt]
+\code{delTopRow\_flip}, \code{delLeftCol\_flip} & Lemma~\ref{lem:top_row_flip}: top-row and left-column parity flip on even-length words. \\[3pt]
+\code{isPStar\_stable} & Proposition~\ref{prop:even_stability}: internal stability of $\IsPStar$ under all legal word moves. \\[3pt]
+\code{isPStar\_even\_complete} & Proposition~\ref{prop:even_complete}: completeness on even-length words with $\Phi(w) = 1$. \\[3pt]
+\code{odd\_case\_B0}, \code{odd\_case\_A\_right}, \code{odd\_case\_B1\_true}, \code{isPStar\_odd\_complete} & Proposition~\ref{prop:odd_complete} and Lemmas~\ref{lem:case_b0}--\ref{lem:case_b1}: complete odd-length interior-move construction across Cases~B0, B0', A, and B1. \\[3pt]
+\code{crim\_iff\_isPStar} & Theorem~\ref{thm:main_char}: exact characterization $(\mathrm{IsPPosition}\ m \leftrightarrow \IsPStar(\mathrm{toWord}\ m)) \land (\mathrm{IsNPosition}\ m \leftrightarrow \neg\IsPStar(\mathrm{toWord}\ m))$. \\[3pt]
+\code{crim\_p\_position\_even\_rank} & Theorem~\ref{thm:even_rank}: Conjecture~1 of~\cite{basic2026crim}, $\forall m,\; \mathrm{ValidPos}\ m \to \mathrm{IsPPosition}\ m \to \mathrm{Even}(\mathrm{rank}\ m)$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Independent Empirical Cross-Checks}
+\label{subsec:empirical}
+
+In addition to the Lean~4.36.0 kernel proof, we independently cross-checked the CRIM game rules (comparing direct column removal against transpose--row-removal--transpose), exact minimax dynamic programming, exact Sprague--Grundy nimbers $g(\lambda)$, the closed-form predicate $\IsPStar$, and the $O(d)$ run-length evaluator using standalone zero-dependency Python and C programs. Table~\ref{tab:empirical} summarizes the exhaustive checks; every suite recorded zero discrepancies and zero odd-rank $\cP$-positions.
+
+\begin{table}[t]
+\centering
+\caption{Independent exhaustive empirical cross-checks of CRIM game rules, Sprague--Grundy nimbers $g(\lambda)$, minimax DP, $\IsPStar$, and the $O(d)$ run-length evaluator.}
+\label{tab:empirical}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r@{}}
+\toprule
+\textbf{Exhaustive Verification Domain} & \textbf{Objects Checked} & \textbf{$\cP$-Positions} & \textbf{Discrepancies} \\
+\midrule
+Direct vs.\ conjugation column removal ($N \le 18$) & $1{,}597$ & --- & $0$ \\
+Exact Sprague--Grundy ($g(\lambda) \in \{0,\dots,6\}$) \& DP vs.\ $\IsPStar$ ($N \le 27$) & $14{,}742$ & $4{,}179$ & $0$ \\
+Exact minimax DP \& $O(d)$ evaluator vs.\ $\IsPStar$ ($10 \times 10$ box) & $184{,}756$ & $64{,}520$ & $0$ \\
+Word-level stability, flip, \& completeness ($2 \le L \le 21$) & $1{,}048{,}575$ & --- & $0$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Open Problems}
+\label{subsec:open}
+
+Theorem~\ref{thm:main_char} settles the $\cP$-positions ($g(\lambda) = 0$) of normal-play CRIM in closed form, but several natural questions remain open.
+
+\begin{openproblem}[Higher Sprague--Grundy Values in CRIM]
+Our empirical sweep over all $14{,}742$ partitions of size $N \le 27$ exhibits Sprague--Grundy nimbers $g(\lambda) \in \{0, 1, 2, 3, 4, 5, 6\}$. Unlike LCTR, whose Sprague--Grundy values are uniformly bounded by $2$~\cite{gottlieb2023lctr,gottlieb2024lctr}, is the nimber $g(\lambda)$ of CRIM unbounded as $|\lambda| \to \infty$? Does there exist a closed-form or polynomial-time algorithm (for example in the compact encoding size $d$) to compute $g(\lambda)$ for all partitions $\lambda$, which would determine the outcome of disjunctive sums of CRIM games?
+\end{openproblem}
+
+\begin{openproblem}[Mis\`ere-Play CRIM]
+Ba\v{s}i\'c, Gottlieb, and Krnc~\cite{basic2026crim} proved that CRIM is neither domestic nor returnable in the Conway--Gurvich--Ho classification~\cite{gurvich2018tame}, implying non-trivial divergence between normal and mis\`ere play. Can the mis\`ere $\cP$-positions of CRIM be characterized by an analogous boundary-word parity invariant, and does an even-rank property persist asymptotically or with finitely many exceptions under mis\`ere play?
+\end{openproblem}
+
+\begin{openproblem}[Asymptotic Density of $\cP$-Positions]
+Let $p(n)$ denote the partition function and let $p_{\cP}(n)$ denote the number of CRIM $\cP$-positions of size $n$. Because $\Phi(w)$ vanishes on half of all even-length boundary words and every $\cP$-position has even Dyson rank, what is the exact limiting ratio $\lim_{n \to \infty} p_{\cP}(n) / p(n)$? In particular, does $p_{\cP}(n) / p(n) \to 1/4$ as $n \to \infty$ (reflecting equidistribution of Dyson rank parity together with equidistribution of $\Phi$), and what is the limiting proportion of $\cP$-positions inside an $N \times N$ bounding box (where Table~\ref{tab:empirical} gives $64{,}520 / 184{,}756 \approx 0.3492$ at $N = 10$)?
+\end{openproblem}
+
+\section*{Reproducibility and AI-Assistance Disclosure}
+\label{sec:disclosure}
+
+\paragraph{Code and Verification Artifacts.}
+The standalone Lean~4.36.0 proof (\code{CrimEvenRank.lean}), the zero-dependency Python verification script (\code{verify.py}), and the exploratory C verification utilities are archived in the companion repository \url{https://github.com/jrobert1430-cyber/crim-even-rank}. The Lean proof compiles in approximately $17.5$\,s via
+\begin{center}
+\code{ELAN\_TOOLCHAIN=leanprover/lean4:v4.36.0 lean -DwarningAsError=true CrimEvenRank.lean}
+\end{center}
+and \code{verify.py} runs in approximately $18$\,s using only the Python standard library.
+
+\paragraph{AI-Assistance Disclosure.}
+In discovering the boundary-word parity invariant $\Phi$, developing the Lean~4.36.0 formalization, running exhaustive empirical checks, and preparing the manuscript exposition, the author used custom locally trained reasoning models and automated verification harnesses alongside general-purpose large language model assistants (Gemini and Claude) for proof engineering, literature cross-checking, and manuscript editing. Every theorem, case analysis, and numerical verification reported in this manuscript is independently verified either by the standalone Lean~4.36.0 kernel (with zero \code{sorry}, zero \code{native\_decide}, and standard axioms only) or by exact standalone Python and C programs; no language model or external service is required to verify any proof.
+
+{\small
+\setlength{\bibsep}{2pt plus 0.5pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+\end{document}
