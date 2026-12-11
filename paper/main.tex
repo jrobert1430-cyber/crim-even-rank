@@ -47,7 +47,7 @@
 
 \title{\Large\textbf{Exact Characterization of $\cP$-Positions in CRIM\\and Proof of the Even-Rank Conjecture}}
 
-\author{Josh Roberts\thanks{Independent Researcher. ORCID: \href{https://orcid.org/0009-0005-6232-3934}{0009-0005-6232-3934}. See the Reproducibility and AI-Assistance Disclosure section at the end of the paper.}}
+\author{Josh Roberts\thanks{Independent Researcher. ORCID: \href{https://orcid.org/0009-0005-6232-3934}{0009-0005-6232-3934}. Human research director and accountable author; mathematical discovery, formal verification, and primary manuscript drafting were carried out with autonomous AI agents (see the Authorship, Methodology, and Verification Notice on page~1 and the full disclosure section at the end of the paper).}}
 
 \date{December 11, 2026}
 
@@ -64,6 +64,16 @@ As direct consequences, we recover the characterizations of rectangles, staircas
 
 \noindent\textbf{MSC 2020:} 91A46, 05A17, 68V20.\\
 \textbf{Keywords:} combinatorial game theory; impartial games; integer partitions; Young diagrams; Dyson rank; binary boundary words; Lean~4 formal verification.
+
+\medskip
+\noindent\fcolorbox{black!25}{black!3}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+\small
+\textbf{Authorship, Methodology, and Verification Notice.}\par\smallskip
+\noindent\textbf{Human author (Josh Roberts):} Problem selection and formulation, research direction, design and operation of the automated discovery and formal-verification pipeline, review of results and framing, and full scholarly accountability for this manuscript.\par\smallskip
+\noindent\textbf{AI agents and automated systems:} Autonomous mathematical exploration, proof-strategy search, construction of the formal Lean~4.36.0 proofs and deterministic verification scripts, literature cross-checking, and primary drafting of the \LaTeX{} exposition (using general-purpose AI reasoning/coding agents alongside custom local verification harnesses).\par\smallskip
+\noindent\textbf{Evaluation lens for readers and referees:} No mathematical claim in this paper rests on human or AI authority. Every theorem is independently checkable from the self-contained proofs below and the accompanying machine-checked artifacts (the standalone, zero-Mathlib Lean~4.36.0 proof \code{CrimEvenRank.lean}, the zero-dependency Python verification script \code{verify.py}, and the exploratory C verification utilities). Readers and referees should evaluate the work strictly on the faithfulness of the formal definitions to the cited literature, the mathematical validity of the proofs, and the reproducibility of the verification artifacts. See the full \hyperref[sec:disclosure]{Authorship, AI-Agent Role, and Reproducibility Disclosure} at the end of the paper.
+\end{minipage}}
 
 \section{Introduction and Main Results}
 \label{sec:intro}
@@ -913,18 +923,21 @@ Ba\v{s}i\'c, Gottlieb, and Krnc~\cite{basic2026crim} proved that CRIM is neither
 Let $p(n)$ denote the partition function and let $p_{\cP}(n)$ denote the number of CRIM $\cP$-positions of size $n$. Because $\Phi(w)$ vanishes on half of all even-length boundary words and every $\cP$-position has even Dyson rank, what is the exact limiting ratio $\lim_{n \to \infty} p_{\cP}(n) / p(n)$? In particular, does $p_{\cP}(n) / p(n) \to 1/4$ as $n \to \infty$ (reflecting equidistribution of Dyson rank parity together with equidistribution of $\Phi$), and what is the limiting proportion of $\cP$-positions inside an $N \times N$ bounding box (where Table~\ref{tab:empirical} gives $64{,}520 / 184{,}756 \approx 0.3492$ at $N = 10$)?
 \end{openproblem}
 
-\section*{Reproducibility and AI-Assistance Disclosure}
-\label{sec:disclosure}
+\phantomsection\label{sec:disclosure}
+\section*{Authorship, AI-Agent Role, and Reproducibility Disclosure}
 
-\paragraph{Code and Verification Artifacts.}
+\paragraph{Human Author Role (Josh Roberts).}
+The human author selected and formulated the problem, directed the research program, designed and operated the automated discovery and formal-verification pipeline, reviewed and validated the mathematical claims and manuscript framing, and bears full scholarly accountability for this work.
+
+\paragraph{AI Agent and Automated System Role.}
+In discovering the boundary-word parity invariant $\Phi$, developing the Lean~4.36.0 formalization, running exhaustive empirical checks, and preparing the manuscript exposition, autonomous AI agents---combining custom locally trained reasoning models and automated verification harnesses with general-purpose AI reasoning and coding agents (including Gemini and Claude)---carried out mathematical exploration, proof-strategy search, Lean~4.36.0, Python, and C verification-artifact construction, literature cross-checking, and primary drafting and editing of the \LaTeX{} exposition. Every theorem, case analysis, and numerical verification reported in this manuscript is independently verified either by the standalone Lean~4.36.0 kernel (with zero \code{sorry}, zero \code{native\_decide}, and standard axioms only) or by exact standalone Python and C programs; no language model or external service is required to verify any proof.
+
+\paragraph{Code, Machine Verification, and Reproducibility.}
 The standalone Lean~4.36.0 proof (\code{CrimEvenRank.lean}), the zero-dependency Python verification script (\code{verify.py}), and the exploratory C verification utilities are archived in the companion repository \url{https://github.com/jrobert1430-cyber/crim-even-rank}. The Lean proof compiles in approximately $17.5$\,s via
 \begin{center}
 \code{ELAN\_TOOLCHAIN=leanprover/lean4:v4.36.0 lean -DwarningAsError=true CrimEvenRank.lean}
 \end{center}
 and \code{verify.py} runs in approximately $18$\,s using only the Python standard library.
-
-\paragraph{AI-Assistance Disclosure.}
-In discovering the boundary-word parity invariant $\Phi$, developing the Lean~4.36.0 formalization, running exhaustive empirical checks, and preparing the manuscript exposition, the author used custom locally trained reasoning models and automated verification harnesses alongside general-purpose large language model assistants (Gemini and Claude) for proof engineering, literature cross-checking, and manuscript editing. Every theorem, case analysis, and numerical verification reported in this manuscript is independently verified either by the standalone Lean~4.36.0 kernel (with zero \code{sorry}, zero \code{native\_decide}, and standard axioms only) or by exact standalone Python and C programs; no language model or external service is required to verify any proof.
 
 {\small
 \setlength{\bibsep}{2pt plus 0.5pt}
